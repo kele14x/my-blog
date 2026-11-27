@@ -27,6 +27,41 @@ for (const font of ['sans', 'serif']) {
 	});
 }
 
+test('the Projects navigation opens the Bus Generator project page', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 720 });
+	await page.goto('/');
+	await page.getByRole('navigation').getByRole('link', { name: 'Projects', exact: true }).click();
+
+	await expect(page).toHaveURL(/\/projects\/?$/);
+	await expect(page.locator('.internal-links a.active')).toHaveText('Projects');
+	const main = page.getByRole('main');
+	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Projects');
+	await main.getByRole('link', { name: 'Bus Generator', exact: true }).click();
+
+	await expect(page).toHaveURL('/projects/bus-generator/');
+	await expect(page.locator('.internal-links a.active')).toHaveText('Projects');
+	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Bus Generator');
+	await expect(main.getByRole('link', { name: 'View Bus Generator on GitHub' })).toHaveAttribute(
+		'href',
+		'https://github.com/kele14x/bus-generator',
+	);
+	await expect(main.locator('pre code')).toContainText('uv run bus-generator samples/gpio.rdl');
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('Home lists Bus Generator before the blog link', async ({ page }) => {
+	await page.goto('/');
+	await expect(page).toHaveTitle('Projects and Writing');
+	const main = page.getByRole('main');
+	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Projects and Writing');
+	await expect(main.locator(':scope > :last-child').getByRole('link', { name: 'Read the blog' })).toHaveAttribute('href', '/blog');
+	const projects = main.getByRole('region', { name: 'Projects' });
+	const project = projects.getByRole('listitem').filter({ hasText: 'Bus Generator' });
+	await expect(project).toContainText('Verilog AXI4-Lite control and status register');
+	await project.getByRole('link', { name: 'Bus Generator', exact: true }).click();
+	await expect(page).toHaveURL('/projects/bus-generator/');
+});
+
 test('the blog index uses a page heading and highlights post titles and dates on hover', async ({ page }) => {
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.goto('/blog/');

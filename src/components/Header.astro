@@ -11,6 +11,7 @@ import HeaderLink from './HeaderLink.astro';
 		<div class="internal-links">
 			<HeaderLink href="/">Home</HeaderLink>
 			<HeaderLink href="/blog">Blog</HeaderLink>
+			<HeaderLink href="/projects">Projects</HeaderLink>
 			<button
 				type="button"
 				id="theme-toggle"
@@ -146,6 +147,19 @@ import HeaderLink from './HeaderLink.astro';
 	.internal-links {
 		display: flex;
 		align-items: center;
+	}
+	@media (max-width: 440px) {
+		nav,
+		.internal-links {
+			flex-wrap: wrap;
+		}
+		h2 {
+			flex-basis: 100%;
+			padding-top: 0.75rem;
+		}
+		.internal-links a {
+			padding-inline: 0.25em;
+		}
 	}
 	.theme-toggle,
 	.font-toggle {

@@ -1,0 +1,53 @@
+---
+import BaseHead from '../../components/BaseHead.astro';
+import Footer from '../../components/Footer.astro';
+import Header from '../../components/Header.astro';
+import { SITE_TITLE } from '../../consts';
+
+const title = 'Bus Generator';
+const description = 'A Python command-line tool that generates Verilog AXI4-Lite control and status register blocks from SystemRDL.';
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<BaseHead title={`${title} | ${SITE_TITLE}`} description={description} />
+	</head>
+	<body>
+		<Header />
+		<main>
+			<h1>{title}</h1>
+			<div class="prose">
+				<p>
+					Bus Generator is a Python command-line tool that turns a SystemRDL (<code>.rdl</code>)
+					register map into a Verilog (<code>.v</code>) control and status register (CSR) block
+					with an AXI4-Lite interface.
+				</p>
+				<p><a href="https://github.com/kele14x/bus-generator">View Bus Generator on GitHub</a></p>
+
+				<h2>What it generates</h2>
+				<ul>
+					<li><code>axi4l</code> (default): Verilog RTL for the AXI4-Lite CSR block.</li>
+					<li><code>c_header</code>: a C header for firmware that uses the register map.</li>
+					<li><code>tb_axi4l</code>: a testbench for the generated block.</li>
+				</ul>
+
+				<h2>Quick start</h2>
+				<p>With Python 3.14 and <code>uv</code>, run this from the repository root:</p>
+				<pre><code>{`uv sync
+uv run bus-generator samples/gpio.rdl -o out -t axi4l c_header`}</code></pre>
+				<p>This generates the Verilog module and C header for the bundled GPIO sample in <code>out/</code>.</p>
+			</div>
+		</main>
+		<Footer />
+	</body>
+</html>
+
+<style>
+	pre {
+		background: var(--surface);
+		border: 1px solid rgb(var(--gray-light));
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+</style>

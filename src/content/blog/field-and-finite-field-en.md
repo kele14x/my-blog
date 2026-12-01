@@ -8,19 +8,19 @@ translationKey: 'field-and-finite-field'
 
 In the [previous article on FEC](/blog/fec-introduction-en/), we built Hamming codes using XOR equations: calculate some parity bits, form a syndrome, and locate a single-bit error. But if you keep reading books on coding and error correction, fields, polynomials, and roots start appearing everywhere. Why does correcting errors suddenly involve all this algebra?
 
-In fact, we have already applied concepts related to fields. XOR and AND are addition and multiplication in $GF(2)$—arithmetic for one-bit symbols. In more complex codes, we want to extend one-bit arithmetic to multiple bits, such as bytes. That raises a surprisingly useful question: **what should multiplication, or division, between two bytes mean?**
+In fact, we have already used field arithmetic. XOR and AND are addition and multiplication in $GF(2)$, which is arithmetic on single bits. For more complex codes, we want to extend that arithmetic to multiple bits, such as bytes. That leads straight to a basic question: how should multiplying or dividing two bytes work?
 
-We want the result to still fit in one byte (8 bits, 256 possible values). The simplest idea is to use ordinary integer arithmetic and keep only the low eight bits. That looks convenient, but:
+We want the result to still fit in one byte (8 bits, 256 possible values). The obvious first try is ordinary integer arithmetic keeping only the low eight bits. That looks convenient until you hit:
 
 $$
 2 \times 128 \equiv 0 \pmod{256}
 $$
 
-Two nonzero values have multiplied to zero. Multiplication by 2 cannot be uniquely undone: multiplying 0 and 128 by 2 both give the same result. **Keeping the result within one byte is not enough; we also want division by every nonzero element to work.**
+Two nonzero values multiply to zero, so multiplying by 2 cannot be uniquely undone: both 0 and 128 give the same result. Fitting into a byte is not enough; dividing by any nonzero value has to work too.
 
-A finite field gives us exactly this kind of arithmetic, while preserving familiar rules such as the distributive law. The byte-sized field $GF(2^8)$ has 256 elements, but its arithmetic is not ordinary integer arithmetic modulo 256. The same byte patterns follow different calculation rules.
+A finite field gives us that kind of arithmetic while keeping familiar rules like the distributive law. The byte-sized field $GF(2^8)$ has 256 elements, but its arithmetic is completely different from ordinary integer arithmetic modulo 256.
 
-This is the mathematical groundwork for what comes next. RS codes use finite-field polynomial arithmetic on their symbols; binary BCH codes still use bit-sized symbols, but their construction and decoding also use larger fields. Before studying those codes, let's build the arithmetic they rely on—from the rules that define a field to practical operations in $GF(2^m)$.
+The codes ahead all rely on this foundation: RS codes operate directly on polynomials over finite fields, and binary BCH codes, even though their symbols are still bits, use larger fields for construction and decoding. Before diving into those codes, let's start from the definition of a field and work up to practical operations in $GF(2^m)$.
 
 ## Field
 
@@ -177,21 +177,17 @@ where $log(\cdot)$ is the logarithm to the base of the primitive element $\alpha
 2. Build a look-up table for the $\alpha^{x}$ operation that uses the exponent value to get the binary representation of the element
 3. Multiplication in GF is done by two $log(x)$ look-ups and one $\alpha^x$ look-up
 
-## Recap
+## Summary
 
-We re-invented the addition and multiplication operations between bits ($GF(2)$) and multi-bit values ($GF(2^m)$). Now we have the basic algebraic structure for FEC.
+We now have addition and multiplication defined for both single bits ($GF(2)$) and multi-bit values ($GF(2^m)$)—the basic algebraic tools used by BCH and RS codes.
 
 ## Related Concepts
 
-Just for reference.
+For reference.
 
 ### Isomorphism
 
-Isomorphic means there is a one-to-one mapping between the elements of two fields that preserves the field operations (addition and multiplication).
-
-Two finite fields with the same number of elements are always isomorphic, meaning they have the same algebraic structure, even though they may have different elements.
-
-In essence, when you have two finite fields with the same number of elements, you can be certain that they are essentially the same field, just potentially represented differently.
+Two fields are isomorphic if there is a one-to-one mapping between their elements that preserves addition and multiplication. Any two finite fields with the same number of elements are always isomorphic: they are really the same field, just written with different representations.
 
 ### Polynomials
 

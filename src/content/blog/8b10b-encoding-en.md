@@ -15,31 +15,29 @@ UART and SPI answer that question in different ways:
 - **SPI sends a clock alongside the data.** The master tells the receiver when to sample through the `SCK` clock line, and both sides read and write data on the agreed clock edge. Even if a long run of zeros appears on the data line, the clock is still telling the receiver, "here comes the next bit."
 - **UART re-aligns once per frame.** It has no clock line travelling with the data; instead, both sides agree in advance on a baud rate and a frame format. Take the common 8N1 format as an example: a frame consists of 1 start bit, 8 data bits and 1 stop bit. The receiver detects the edge of the start bit, then samples the remaining data using its local clock; the stop bit marks the end of the frame. The two clocks only need to stay close enough for the duration of that one frame, and the start bit of the next frame offers another chance to re-time.
 
-Neither of them usually applies block coding like 8b/10b: **the data bits themselves are sent as-is, and timing is handled by a clock line or by the frame structure.** Although UART's 8N1 also spends 10 bits to carry one byte, it does so by adding a start bit and a stop bit around the original data bits, not by replacing the whole byte with a chosen 10-bit codeword.
+Neither of them uses block coding like 8b/10b: the data bits go out as-is, and timing is handled by the clock line or frame structure. UART's 8N1 also takes 10 bits to carry a byte, but it just wraps the original byte in a start bit and a stop bit instead of remapping it to a specially chosen 10-bit codeword.
 
 ## Why do high-speed links rewrite the data?
 
-Some high-speed serial links choose not to send a separate clock with the data, and instead let the receiver recover its sampling clock from the transitions in the data levels. An extra clock line not only adds routing, it also creates the problem of clock and data arriving at different times; at high speeds a single bit is very short, and that skew becomes much harder to deal with.
+Many high-speed serial links skip the separate clock line and let the receiver recover its sampling clock directly from transitions in the data. Dropping the clock line saves routing and avoids dealing with clock-to-data skew, which gets much harder to manage as bit periods shrink at high speeds.
 
-Now suppose we send a long run of `0x00` bytes directly: the data line becomes a long string of zeros with no transitions at all. The receiver's local clock does not stop because of this, but it has lost the cues it uses to correct its sampling instants. **If we can guarantee a level transition every few bits, recovering the clock from the data becomes much easier.**
+If you send a long stream of `0x00` bytes directly, though, the line sits flat at zero with no transitions. The receiver's local clock keeps running, but it loses the edges it needs to stay aligned. Guaranteeing a transition every few bits makes clock recovery much easier.
 
-At the same time, the link may be capacitively or transformer coupled. This kind of connection is not suited to carrying a signal that leans towards one level for a long time: if zeros and ones are badly unbalanced, the receiver's signal baseline can drift and degrade its decisions. So we also want the number of zeros and ones in the coded stream to stay roughly balanced over the long term — that is, **DC balance**.
+High-speed links are also often AC-coupled through capacitors or transformers, which do not handle signals that stay biased toward one level for long. If zeros and ones fall far out of balance, the receiver's baseline drifts and slicing errors go up. So we also want the counts of zeros and ones to stay roughly even over time, known as **DC balance**.
 
-Note that these are two separate requirements: **enough transitions serves clock recovery, while DC balance serves coupling and signal quality.** Having equal totals of zeros and ones does not guarantee that a long run of zeros never appears; conversely, frequent transitions do not guarantee that the two counts stay balanced. A good line code has to satisfy these constraints at the same time.
+Those are two distinct requirements: frequent transitions let the receiver recover the clock, while DC balance keeps AC coupling and signal quality healthy. Equal totals of zeros and ones do not prevent a long run of zeros, and frequent transitions do not guarantee equal totals. A line code has to take care of both.
 
 ## What does 8b/10b do?
 
-The name [8b/10b](https://en.wikipedia.org/wiki/8b/10b_encoding) is quite literal: it turns an 8-bit data byte into a 10-bit symbol, and sends that on the wire. It is not compression or encryption, but a way of "rewriting the data into a form better suited to the line," which makes it a [line code](https://en.wikipedia.org/wiki/Line_code). The receiver applies the same rules to turn those symbols back into the original bytes.
+The name [8b/10b](https://en.wikipedia.org/wiki/8b/10b_encoding) is literal: every 8-bit byte becomes a 10-bit symbol on the wire. It is neither compression nor encryption—just a [line code](https://en.wikipedia.org/wiki/Line_code) that puts the bits into a form better suited for transmission. The receiver reverses the same rules to get the bytes back.
 
-This article covers IBM's classic scheme, published by A. X. Widmer and P. A. Franaszek in their 1983 paper [*A DC-Balanced, Partitioned-Block, 8B/10B Transmission Code*](https://ieeexplore.ieee.org/document/5390392). Rather than picking an arbitrary 10-bit string, it selects a codeword that satisfies the transmission constraints, based on the current byte and the encoding state so far.
+This article covers IBM's classic scheme from A. X. Widmer and P. A. Franaszek's 1983 paper [*A DC-Balanced, Partitioned-Block, 8B/10B Transmission Code*](https://ieeexplore.ieee.org/document/5390392). Using the current byte and the encoder's running state, it picks a 10-bit codeword that gives us three things:
 
-Rewriting the data this way buys three main benefits:
+- **Clock recovery**: a valid stream has at most 5 consecutive zeros or ones, giving the receiver regular edges to track timing.
+- **DC balance**: the cumulative difference between ones and zeros stays tightly bounded, suppressing DC and low-frequency content for AC or transformer coupling and limiting baseline drift.
+- **Partial error detection**: the receiver can catch invalid codewords and codewords that violate the running state, though it cannot detect every error or correct any.
 
-- **Clock recovery**: a valid coded stream contains at most 5 consecutive zeros or ones, so the receiver keeps getting cues to correct its sampling instants.
-- **DC balance**: the running difference between the number of ones and zeros in the stream is kept within a very small range, suppressing DC and low-frequency components. This helps AC and transformer coupling and reduces baseline drift.
-- **Some error detection**: the receiver can spot invalid codewords, as well as certain codewords that do not match the current encoding state. This does not detect all transmission errors, however, and it cannot correct them.
-
-These benefits are not free. Every 8 data bits require 10 bits on the wire, so relative to the payload the bit count increases by `(10 - 8) / 8 = 25%`; considering data encoding alone, the payload accounts for `8 / 10 = 80%` of the bits on the wire. Control characters and other protocol overhead reduce that share further. **The value of 8b/10b is making the data easier to transmit, not achieving the same throughput at a lower line bit rate.**
+The trade-off is straightforward: every 8 payload bits take 10 bits on the wire, adding `(10 - 8) / 8 = 25%` overhead (so data accounts for `8 / 10 = 80%` of the line bits before protocol control characters). In short, 8b/10b spends 25% bandwidth overhead to get a signal that is much easier to transmit and sample.
 
 With the reason for those two extra bits settled, let's look at how the encoder chooses codewords. The full code tables are collapsed by default, and there is no need to memorize them up front; if you would rather see a concrete encoding first, feel free to jump straight to the `0xDEAD` example further down.
 
@@ -50,11 +48,11 @@ An 8-bit byte is written as `HGFEDCBA`, and the resulting 10-bit symbol as `abcd
 - the low 5 bits `EDCBA` are encoded into the 6 bits `abcdei`;
 - the high 3 bits `HGF` are encoded into the 4 bits `fghj`.
 
-Beyond data bytes, the link also needs to send **control characters** used for synchronization, boundary marking and similar purposes; their exact meaning is defined by the higher-layer protocol. The encoder usually takes a byte plus an `isK` flag: `isK = 0` means ordinary data, `isK = 1` means a control character. This flag only tells the encoder how to interpret the input; it is not a ninth payload bit that can carry arbitrary information.
+Beyond data bytes, a link also sends **control characters** for synchronization and framing, with exact meanings defined by the upper-layer protocol. The encoder takes a byte plus an `isK` flag: `isK = 0` for normal data, `isK = 1` for a control character (it only selects the lookup table, not a ninth bit of arbitrary payload).
 
-Data characters are written as `D.x.y`, where `x` ranges over `0–31` and `y` over `0–7`, giving 256 possibilities. Control characters are written as `K.x.y`, and only 12 of them are defined; the full list appears in a collapsed table below. When `isK = 1`, the input must be one of these valid control characters — an arbitrary byte cannot be treated as a control character.
+Data characters are written `D.x.y`, with `x` from `0–31` and `y` from `0–7` (256 total). Control characters are written `K.x.y`, and only 12 are defined (see the collapsed table below); when `isK = 1`, the input must be one of those 12.
 
-The encoding result depends not only on the current input but also on what came before. The encoder maintains two states: `RD = -1` and `RD = +1`. RD stands for running disparity; it is a historical imbalance state with an initial convention, and it decides which codeword the next sub-block should use, rather than being computed naively as `number of ones - number of zeros` from an empty stream. For example, before any data has been sent the actual count difference is 0, but the initial RD adopted here is `-1`.
+The output depends on history as well as the current input. The encoder tracks a two-state **running disparity (RD)** of `-1` or `+1`. Rather than a raw running sum of `ones - zeros` starting from zero (before any data is sent the actual difference is 0, yet by convention we start at `RD = -1`), RD is simply the state bit that selects which column of the code table to use next.
 
 Below is the overall flow of the encoder. The code is only pseudocode, and loop ranges are inclusive:
 
@@ -84,12 +82,7 @@ Note that **the 3b/4b encoding uses the RD updated by the 5b/6b encoding**, and 
 
 The tables below use the **classic 8b/10b scheme proposed by IBM's Widmer and Franaszek in 1983**.
 
-Later specialized schemes or variants may adopt different codeword mappings for their own design goals, and are not necessarily compatible with the IBM scheme used here. Two things need to be kept apart:
-
-- **Different implementations**: an encoder built from a ROM lookup table, from combinational logic, or as a pipeline can all emit the same set of codewords. Different circuitry or code does not mean a different code table.
-- **Different on-wire mappings**: if a system really does use another code table, you must encode and decode according to that system's own protocol documentation, and cannot simply apply the tables here.
-
-**Within a single standardized protocol, both the transmitter and the receiver must follow the mappings, control characters and RD rules that the protocol specifies; neither side may swap tables unilaterally.** Otherwise the receiver may decode a different byte, or may flag the received codeword as an error.
+Some specialized protocols or variants adjust the mappings for their own needs and may not match IBM's tables. Do not mix up implementation style with the wire mapping: whether you build the encoder with a ROM lookup, combinational logic, or a pipeline does not matter as long as it outputs the same codewords. If a protocol defines a different on-wire table, however, both ends have to follow that protocol's spec—swapping tables on one side will just produce wrong bytes or decode errors.
 
 All bit strings in the tables are written in transmission order; where the two RD states share a codeword, both columns repeat it. The tables are there for reference — you do not need to memorize them to follow the example below.
 
@@ -142,7 +135,7 @@ In this table, RD refers to the state *before* the 6-bit sub-block is encoded, t
 
 </details>
 
-The 6b mappings of `D.23.y`, `D.27.y`, `D.29.y` and `D.30.y` are also used by `K.23.7`, `K.27.7`, `K.29.7` and `K.30.7` respectively. This is only a sharing of the mapping for those low 5 bits; it does not make other `K.x.y` combinations valid.
+The 6b mappings of `D.23.y`, `D.27.y`, `D.29.y` and `D.30.y` are also reused for `K.23.7`, `K.27.7`, `K.29.7` and `K.30.7` (and only those four valid control characters).
 
 If we call `number of ones - number of zeros` within a sub-block the disparity of that sub-block, the encoding results fall into three kinds: `+2`, `-2` and `0`.
 
@@ -224,13 +217,13 @@ The encoder updates RD at the boundary of each 6b or 4b sub-block. This article 
 
 When the entry is `RD = -1`, only sub-blocks with disparity `+2` or `0` are emitted; when the entry is `RD = +1`, only sub-blocks with disparity `-2` or `0` are emitted. This choice bounds the accumulated disparity, and it is why the coded stream can stay DC balanced over the long term.
 
-More strictly, for a valid coded stream measured between two complete 10-bit symbol boundaries, the absolute value of the accumulated difference between ones and zeros does not exceed 2; this does not mean every arbitrarily chosen bit window satisfies that bound. The earlier statement that the counts stay roughly balanced over the long term is achieved under exactly these encoding constraints.
+More precisely, between any two complete 10-bit symbol boundaries in a valid stream, the cumulative difference between ones and zeros stays within ±2 (an arbitrary bit window can be slightly wider). That is what keeps the stream DC balanced over the long run.
 
-That said, **a balanced sub-block does not mean its codeword is independent of RD.** For instance, `111000` and `000111` for the data sub-block `D.7.y`, and `1100` and `0011` for `D.x.3`, must both be chosen according to the entry RD. Neither example changes RD, yet both still take part in the run-length constraints. Control sub-blocks also have RD-dependent balanced forms, such as `K.x.1`, so it is wrong to assume that every balanced encoding has only one possible output.
+One easy pitfall: even when a sub-block has equal numbers of ones and zeros (disparity 0), it may still have two different codewords depending on entry RD. Examples include `D.7.y` (`111000` vs. `000111`), `D.x.3` (`1100` vs. `0011`), and control sub-blocks like `K.x.1`. They do not flip RD, but picking the right one is still needed to enforce the run-length limit.
 
 ### A worked example
 
-Take `0xDEAD` as an example, sent explicitly as the byte sequence `0xDE` then `0xAD`, both data characters. That is the order chosen for this example; it does not mean every protocol uses this byte order for multi-byte integers.
+Let's encode `0xDEAD`, sending `0xDE` first and `0xAD` second (both as data characters):
 
 - `0xDE = 11011110`, which corresponds to `D.30.6`;
 - `0xAD = 10101101`, which corresponds to `D.13.5`.
@@ -270,13 +263,13 @@ Given the boundaries of the 10-bit symbols, the decoder can recover the byte and
 
 If you only care about recovering bytes from complete, valid codewords, the decoder need not keep any RD history. But to check whether a codeword obeys the current running disparity rules, it must maintain and update RD.
 
-Invalid-codeword checks and RD checks are therefore two complementary error-detection mechanisms. Some transmission errors can still turn a valid codeword into a different valid codeword that matches the current RD, so passing these checks does not prove the data is correct.
+Invalid-codeword checks and RD checks complement each other, though passing both still does not guarantee error-free data: certain bit errors can turn one valid codeword into another valid codeword that happens to match the current RD.
 
 ## A real application: CPRI
 
-8b/10b is not just a code table in a textbook. A typical application is CPRI (Common Public Radio Interface): inside a base station it connects the baseband processing unit to the radio unit, carrying I/Q samples along with control and synchronization information.
+One place where 8b/10b shows up all the time in practice is CPRI (Common Public Radio Interface). Inside a base station, it links the baseband unit to the radio unit, carrying I/Q samples along with control and sync traffic.
 
-Different CPRI rate options use different line codes. Taking CPRI Specification V7.0 as an example, here are a few options:
+Different CPRI rate options use different line codes. From CPRI Specification V7.0:
 
 <div style="overflow-x: auto;">
 
@@ -290,26 +283,21 @@ Different CPRI rate options use different line codes. Taking CPRI Specification 
 
 </div>
 
-Take option 7: the line carries 9.8304 Gbit per second, and once the 8b/10b overhead is removed this corresponds to a pre-encoding information stream of 7.86432 Gbit/s. Besides I/Q samples, that stream also includes CPRI's control and synchronization content.
+For option 7, the line runs at 9.8304 Gbit/s; stripping out the 8b/10b overhead leaves 7.86432 Gbit/s of pre-encoding stream (which holds I/Q samples plus CPRI's own control and sync fields).
 
 ### From 8b/10b to 64b/66b
 
-At higher throughputs the overhead of 8b/10b starts to look expensive. For every unit of useful data, a quarter again as many bits have to go on the wire.
+At higher line rates, 8b/10b's 25% overhead starts to hurt: every 8 bits of data cost 2 extra bits on the wire.
 
-64b/66b encodes 64 bits into 66, so the overhead is far smaller. Compared on the same basis:
+64b/66b packs 64 bits into 66, cutting the overhead down to `2 / 64 = 3.125%`. Carrying 64 bits of data takes 80 bits with 8b/10b versus 66 bits with 64b/66b, which is why CPRI options 8 and 10 switch to 64b/66b.
 
-- **8b/10b**: 2 extra bits for every 8, an overhead of `2 / 8 = 25%`.
-- **64b/66b**: 2 extra bits for every 64, an overhead of `2 / 64 = 3.125%`.
-
-In other words, to carry the same 64 bits of data, 8b/10b sends 80 bits while 64b/66b sends only 66. CPRI options 8 and 10 in the table above use 64b/66b, leaving more of the line bandwidth for the pre-encoding information stream.
-
-64b/66b organizes transmission with a short sync header plus scrambling, and no longer uses this byte-by-byte 8b/10b code table. The goal of the encoding has not changed: it is still about making the received bit stream easier for the receiver to handle. It is just that on high-speed links, bandwidth efficiency has become more important.
+64b/66b uses a 2-bit sync header plus scrambling instead of byte-by-byte code tables. The goal is still making the stream easy to sync and recover a clock from, only at higher speeds bandwidth efficiency becomes much more valuable.
 
 ## Summary
 
-IBM 8b/10b trades a 25% increase in line bits relative to the payload for DC balance, bounded run lengths and control characters, which in turn make AC coupling, clock recovery and symbol alignment easier. When reasoning about the encoder, the key is to distinguish the entry RD of the whole symbol from the entry RD of each of the two sub-blocks, and to follow the A7 selection rules; when reasoning about the decoder, the key is to distinguish codeword recovery, symbol synchronization and running disparity checks.
+IBM 8b/10b spends 25% extra line bits to buy DC balance, a 5-bit run-length cap, and a set of control characters, covering AC coupling, clock recovery, and symbol alignment. For the encoder, keep track of the entry RD for the 6b and 4b sub-blocks separately and follow the A7 rule; for the decoder, keep table lookup, comma alignment, and RD checking straight.
 
-It can detect some encoding errors, but it is not an error-correcting code. Reliability on a real link still requires the higher-layer protocol to add checksums, error correction or retransmission.
+Finally, keep in mind that it is a line code with limited error detection, not an error-correcting code—link reliability still depends on upper-layer CRC, FEC, or retransmission.
 
 ## References
 

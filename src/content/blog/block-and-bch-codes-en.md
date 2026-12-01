@@ -6,9 +6,9 @@ lang: 'en'
 translationKey: 'block-and-bch-codes'
 ---
 
-In [FEC Basics](/blog/fec-introduction-en/) we built the Hamming (7, 4) code from XOR equations, and in [Finite Fields](/blog/field-and-finite-field-en/) we prepared the algebraic toolbox of fields and polynomials. Now we can finally connect the two: first we put block codes into the finite-field framework and see how linear codes, polynomial codes, and cyclic codes arise by adding constraints layer by layer, then we use that framework to construct and decode BCH codes end to end.
+In the previous two posts, we built the Hamming (7, 4) code from XOR equations in [FEC Basics](/blog/fec-introduction-en/), and covered fields and polynomials in [Finite Fields](/blog/field-and-finite-field-en/). This post ties them together: we put block codes into the finite-field framework, add constraints step by step through linear, polynomial, and cyclic codes, and walk all the way through constructing and decoding BCH codes.
 
-This post does not repeat the definition of finite fields, the construction and arithmetic of $GF(2^m)$, primitive elements, or irreducible/primitive polynomials—refer back to the [finite field post](/blog/field-and-finite-field-en/) when needed.
+I will not repeat the definitions of finite fields, $GF(2^m)$ arithmetic, primitive elements, or irreducible/primitive polynomials here. Refer back to the [finite field post](/blog/field-and-finite-field-en/) whenever needed.
 
 ## Block Codes, Formally
 
@@ -40,7 +40,7 @@ The words that are mapped to are the **valid codewords**, whose set is denoted $
 2. How do we design the mapping between messages and codewords?
 3. When a received word contains errors, how do we recover the original message?
 
-In principle, picking $q^k$ words at random and pairing them randomly with messages is also a "code". But such a decoder has nothing to work with, and we cannot answer questions like "how many errors can it correct?" To give these three questions computable answers, we need to add algebraic structure to the codeword set—which is exactly what coding theory does.
+In principle, picking $q^k$ words at random and pairing them randomly with messages is also a "code". But a decoder would have nothing to work with, and we could not answer questions like "how many errors can it correct?" To make those three questions computable, we need to add algebraic structure to the codeword set. That is mostly what coding theory does.
 
 ### Hamming Distance and Error-Correction Capability
 
@@ -58,7 +58,7 @@ $$
 t = \left\lfloor \frac{d_{min}-1}{2} \right\rfloor
 $$
 
-The intuition: draw a "sphere" of radius $t$ around each codeword. As long as $2t < d_{min}$, the spheres do not overlap, and a received word is decoded to whichever codeword's sphere it falls into. The Hamming (7, 4) code has $d_{min} = 3$, hence $t = 1$—matching the "only single-bit correction is guaranteed" conclusion from the introductory post.
+The intuition: draw a "sphere" of radius $t$ around each codeword. As long as $2t < d_{min}$, the spheres do not overlap, and a received word decodes to whichever codeword's sphere it lands in. The Hamming (7, 4) code has $d_{min} = 3$, giving $t = 1$, which matches the "only single-bit correction is guaranteed" conclusion from the introductory post.
 
 Another commonly used bound is the **Singleton bound**, named after the American mathematician _Richard Collom Singleton_. For any block code over $GF(q)$ with $q^k$ codewords (in particular, for linear codes):
 
@@ -66,7 +66,7 @@ $$
 d_{min} \leq n - k + 1
 $$
 
-Codes achieving equality are called **maximum distance separable (MDS)** codes; Reed–Solomon codes are the most famous example—but that is a story for later.
+Codes achieving equality are called **maximum distance separable (MDS)** codes. Reed–Solomon codes are the best-known example, though we will leave those for another post.
 
 A code with parameters $n$, $k$, $d$ is called an $[n, k, d]$ code, or more precisely an $[n, k, d]_q$ code.
 
@@ -117,9 +117,9 @@ $$
 \bm{S} = \bm{z} \cdot \bm{H}^T = \bm{e} \cdot \bm{H}^T
 $$
 
-**The syndrome depends only on the error pattern, not on the transmitted codeword**—the starting point of all syndrome decoding.
+The syndrome depends only on the error pattern, not on which codeword was sent. All syndrome decoding starts from that fact.
 
-Linear codes have another practical property: since the difference of two codewords is still a codeword, $d_{min}$ equals the **minimum weight of any nonzero codeword**. Finding the minimum distance does not require comparing all pairs of the $q^k$ codewords—just count the nonzero symbols of each nonzero codeword.
+Linear codes have another practical property: since the difference of two codewords is still a codeword, $d_{min}$ equals the **minimum weight of any nonzero codeword**. Finding the minimum distance does not require comparing all pairs of the $q^k$ codewords; you only need to count the nonzero symbols in each nonzero codeword.
 
 ### Polynomial Codes
 
@@ -129,9 +129,9 @@ $$
 g(x) = g_r x^r + g_{r-1} x^{r-1} + ... + g_1 x + g_0
 $$
 
-A word is a valid codeword if and only if its polynomial is divisible by $g(x)$. Every codeword is a multiple of $g(x)$, and a sum of multiples is still a multiple—so the code is automatically linear.
+A word is a valid codeword if and only if its polynomial is divisible by $g(x)$. Every codeword is a multiple of $g(x)$, and a sum of multiples is still a multiple, so the code is automatically linear.
 
-For example, with $q=2$, $n=7$, and $g(x) = x^3 + x^2 + 1$, multiplying each of the $16$ message polynomials of degree less than $4$ by $g(x)$ yields $16$ codewords—this is another construction of the Hamming (7, 4) code. Checking the weights of the nonzero codewords, the minimum is $3$, i.e., $d_{min} = 3$.
+For example, with $q=2$, $n=7$, and $g(x) = x^3 + x^2 + 1$, multiplying each of the $16$ message polynomials of degree less than $4$ by $g(x)$ gives $16$ codewords. That is just another construction of the Hamming (7, 4) code. Checking the weights of the nonzero codewords, the minimum is $3$, so $d_{min} = 3$.
 
 **Encoding** achieves systematic form via polynomial long division: first shift the message polynomial left by $r$ positions (multiply by $x^{n-k}$, making room for parity in the low positions), then compute the remainder:
 
@@ -155,7 +155,7 @@ $$
 
 Again: the syndrome depends only on the error. A zero remainder is taken to mean no error.
 
-Both the generator matrix and the parity check matrix can be written down directly from $g(x)$. One more important fact: **a polynomial code is cyclic if and only if $g(x)$ divides $x^n - 1$**.
+Both the generator matrix and the parity check matrix can be written down directly from $g(x)$. Also, a polynomial code is cyclic if and only if $g(x)$ divides $x^n - 1$.
 
 ### Cyclic Codes
 
@@ -165,15 +165,15 @@ A **cyclic code** is a special case of a polynomial code: any cyclic shift of a 
 - $g(x)$ divides $x^n - 1$
 - $g(x) h(x) = x^n - 1$, where $h(x)$ is called the parity check polynomial
 
-The cyclic structure means encoding and decoding can be expressed as regular shift-and-feedback operations—very simple computations.
+The cyclic structure means encoding and decoding can be expressed as regular shift-and-feedback operations, which are very simple to compute.
 
-Linear, polynomial, and cyclic codes are rarely used on their own—they are more like scaffolding. What engineering actually uses is BCH codes and their special cases, obtained by adding one more carefully designed layer of constraints.
+Linear, polynomial, and cyclic codes are rarely used on their own; they serve mostly as scaffolding. What actually gets used in practice are BCH codes and their special cases, obtained by adding one more layer of constraints.
 
 ## BCH Codes
 
 **BCH codes** (Bose–Chaudhuri–Hocquenghem codes) are a class of linear cyclic error-correcting codes constructed with polynomials over finite fields. They were first published by _Alexis Hocquenghem_ in 1959 and independently discovered by _R. C. Bose_ and _D. K. Ray-Chaudhuri_ in 1960.
 
-The key selling point of BCH codes is **precise control of error-correction capability via a "designed distance"**: to correct $t$ bits, construct the code with designed distance $2t+1$, and the minimum distance is guaranteed. Moreover, decoding is purely algebraic (syndromes → error locator polynomial → root finding), consisting entirely of finite-field operations with manageable computational complexity. Formally BCH codes can be defined over any $GF(q)$; this post discusses only binary BCH codes.
+The main advantage of BCH codes is that you can choose the error-correction capability directly via a "designed distance": to correct $t$ bits, build the code with designed distance $2t+1$, and the minimum distance is guaranteed. Decoding is purely algebraic (computing syndromes, finding the error locator polynomial, and finding its roots), using only finite-field arithmetic with manageable complexity. Formally BCH codes can be defined over any $GF(q)$, though this post focuses on binary BCH codes.
 
 ### Construction
 
@@ -189,12 +189,12 @@ $$
 
 From the construction:
 
-- The coefficients of $g(x)$ are all in $GF(2)$—encoding remains binary arithmetic
+- The coefficients of $g(x)$ are all in $GF(2)$, so encoding remains binary arithmetic
 - The conjugates of each $\alpha^i$ (namely $\alpha^{2i}, \alpha^{4i}, ...$) share the same minimal polynomial, so many terms in the LCM are duplicates
 - $g(x)$ divides $x^n - 1$, so the resulting code is cyclic
 - $g(x)$ has **consecutive roots** $\alpha, \alpha^2, ..., \alpha^{d-1}$ in the extension field $GF(2^m)$
 
-This last property is the source of all the magic: **the generator polynomial has coefficients in $GF(2)$, but its roots live in the extension field**. Every codeword $c(x)$ is a multiple of $g(x)$, so evaluating it at those roots must give zero. This hands the decoder a set of check equations in the extension field—and those are what make locating multiple errors possible. It can be proven that the designed distance is indeed a lower bound on the actual minimum distance.
+The clever part of BCH codes is that last property: the generator polynomial has coefficients in $GF(2)$, while its roots live in the extension field. Every codeword $c(x)$ is a multiple of $g(x)$, so evaluating it at those roots must give zero. That gives the decoder a set of check equations in the extension field, which is what lets us solve for multiple error locations. It can be proven that the designed distance really is a lower bound on the actual minimum distance.
 
 ### Example 1: BCH (7, 4)
 
@@ -212,7 +212,7 @@ $$
 g(x) = \operatorname{LCM}(m_1, m_2) = x^3 + x^2 + 1
 $$
 
-Degree $3$: three parity bits, four data bits, $t = 1$—this is exactly the Hamming (7, 4) code from the introductory post. **Primitive Hamming codes are binary primitive BCH codes with designed distance 3.** (Shortened Hamming codes and extended Hamming codes with an overall parity bit are not in this family.)
+Its degree is $3$: three parity bits, four data bits, $t = 1$, which is the Hamming (7, 4) code from the introductory post. In other words, primitive Hamming codes are binary primitive BCH codes with designed distance 3 (shortened Hamming codes and extended Hamming codes with an overall parity bit are outside this family).
 
 ### Example 2: BCH (15, 7)
 
@@ -237,7 +237,7 @@ g(x) &= \operatorname{LCM}(m_1, m_2, m_3, m_4) = m_1(x) \cdot m_3(x) \\
 \end{aligned}
 $$
 
-Degree $8$: eight parity bits, seven data bits, $t = 2$, giving the BCH (15, 7) code. Compare with Hamming (15, 11) ($t=1$, only $4$ parity bits): correcting one more bit costs more parity—the trade-off between designed distance and code rate is plain to see.
+Degree $8$: eight parity bits, seven data bits, $t = 2$, giving the BCH (15, 7) code. Compare that with Hamming (15, 11) ($t=1$, only $4$ parity bits): correcting one more bit doubles the parity overhead, showing the direct trade-off between correction capability and code rate.
 
 ### Encoding
 
@@ -258,7 +258,7 @@ Decoding has three steps: compute syndromes → find the error locator polynomia
 
 #### Step 1: Compute Syndromes
 
-As a polynomial code, we could use $z(x) \bmod g(x)$; as a linear code, $\bm{z} \cdot \bm{H}^T$. Both kinds of syndrome are binary—fine for error detection. They do contain the information needed for locating errors, but solving for multiple error positions directly from these binary equations is inconvenient.
+As a polynomial code, we could use $z(x) \bmod g(x)$; as a linear code, $\bm{z} \cdot \bm{H}^T$. Both kinds of syndrome are binary and work fine for error detection. They do contain the information needed for locating errors, but solving for multiple error positions directly from these binary equations is awkward.
 
 BCH decoding uses a third kind: exploiting the consecutive roots of $g(x)$, evaluate the received polynomial directly in the extension field. Since $c(\alpha^i) = 0$:
 
@@ -321,15 +321,15 @@ S_{\nu+1} \\ S_{\nu+2} \\ \vdots \\ S_{2\nu}
 \end{bmatrix}
 $$
 
-(In a binary field $-1 = 1$, so the minus sign disappears.) Start by assuming $\nu = t$: if the determinant of the matrix is nonzero, invert it and solve for the $\lambda_i$; if the determinant is zero, the actual number of errors is smaller than assumed—decrement $\nu$ and retry. PGZ requires matrix inversion, which gets expensive for large $t$; that is where BM shines.
+(In a binary field $-1 = 1$, so the minus sign disappears.) Start by assuming $\nu = t$: if the determinant of the matrix is nonzero, invert it and solve for the $\lambda_i$; if the determinant is zero, the actual number of errors is smaller than assumed, so decrement $\nu$ and retry. PGZ requires matrix inversion, which gets expensive for large $t$, and that is where BM is a better fit.
 
 ##### Chien Search
 
-Once we have $\Lambda(x)$, we need its roots. There are only $n$ possible error positions, so no general root-finding algorithm is needed: substitute $\alpha^{-i}$ for $i = 0, 1, ..., n-1$ into $\Lambda(x)$ one by one; a zero value means position $i$ is in error. This is the **Chien search**, with complexity $O(n \nu)$, and each term $\lambda_j \alpha^{-ij}$ can be updated recursively as $i$ advances—a very regular computation.
+Once we have $\Lambda(x)$, we need its roots. There are only $n$ possible error positions, so no general root-finding algorithm is needed: substitute $\alpha^{-i}$ for $i = 0, 1, ..., n-1$ into $\Lambda(x)$ one by one; a zero value means position $i$ is in error. This is the **Chien search**, with complexity $O(n \nu)$, and each term $\lambda_j \alpha^{-ij}$ can be updated recursively as $i$ advances, making the computation very regular.
 
 #### Step 3: Correction
 
-For binary BCH codes the error value must be $1$: once positions are located, just flip those bits and decoding is done. (Non-binary RS codes also need to compute error values, e.g., with Forney's algorithm—one of the main differences between RS and binary BCH decoding.)
+For binary BCH codes the error value must be $1$: once positions are located, just flip those bits and decoding is done. (Non-binary RS codes also need to compute the error values, e.g., with Forney's algorithm, which is one of the main differences between RS and binary BCH decoding.)
 
 #### A Complete Example: Correcting Two Errors with BCH (15, 7)
 
@@ -352,7 +352,7 @@ S_4 &= z(\alpha^4) = \alpha^{12} + \alpha^{36} = \{0011\} = \alpha^4
 \end{aligned}
 $$
 
-You can verify $S_2 = S_1^2$ and $S_4 = S_2^2$—the even-indexed syndromes are indeed redundant, though the PGZ matrix form still uses them. Note $S_1 = \alpha$: the syndrome no longer points directly at any error position ($\alpha^3 + \alpha^9$ is a sum of two locators)—this is the essential difficulty at $t \geq 2$.
+You can verify $S_2 = S_1^2$ and $S_4 = S_2^2$. The even-indexed syndromes are indeed redundant, though the PGZ matrix still uses them. Note $S_1 = \alpha$: the syndrome no longer points directly at any single error position ($\alpha^3 + \alpha^9$ is a sum of two locators), which is why $t \geq 2$ gets harder.
 
 **PGZ solves for the locator polynomial.** Assume $\nu = t = 2$ and solve
 
@@ -369,7 +369,7 @@ $$
 \det = S_1 S_3 + S_2^2 = \alpha^9 + \alpha^4 = \{1001\} = \alpha^{14} \neq 0
 $$
 
-Nonzero, so there really are 2 errors—no need to decrement and retry. By Cramer's rule:
+Nonzero, so there really are 2 errors and no need to decrement and retry. By Cramer's rule:
 
 $$
 \begin{aligned}
@@ -384,7 +384,7 @@ $$
 \Lambda(x) = 1 + \alpha x + \alpha^{12} x^2
 $$
 
-Compare with the $t=1$ case: here we genuinely solved a $2 \times 2$ extension-field system, with several extension-field multiplications and one inversion—the cost of PGZ starts to show.
+Compared with $t=1$, we actually solved a $2 \times 2$ extension-field system with several multiplications and an inversion, so PGZ's overhead is already showing.
 
 **Chien search.** Substitute $\alpha^{-i}$ for $i = 0, 1, ..., 14$ one by one. Most positions give nonzero values, e.g., $i = 0$: $\Lambda(1) = 1 + \alpha + \alpha^{12} = \{1100\} \neq 0$. Until:
 
@@ -395,15 +395,15 @@ $$
 \end{aligned}
 $$
 
-The two roots correspond to error positions $i = 3$ and $i = 9$—it took all 15 trials to find them both, the serial $O(n\nu)$ cost of Chien search.
+The two roots correspond to error positions $i = 3$ and $i = 9$. Finding both took all 15 trials, which is where the $O(n\nu)$ cost of Chien search comes from.
 
 **Correction.** Flip bits $3$ and $9$ to recover $\bm{c} = 101001101110000$; the top $7$ bits give the original message $1010011$.
 
-The full pipeline: 4 extension-field evaluations → solve a $2 \times 2$ system (with inversion) → 15 polynomial evaluations → bit flips. Every step is a finite-field operation—that is what "algebraic decoding" means. We can also see that the decoding complexity grows with $t$.
+Putting the whole flow together: 4 extension-field evaluations, solving a $2 \times 2$ system (with inversion), 15 polynomial evaluations, and flipping two bits. Every step is finite-field algebra, which is why it is called "algebraic decoding", and the work grows quickly with $t$.
 
 ## Hamming Codes and SECDED
 
-After walking through the full BCH decoding pipeline, this section answers three interlocking questions: what exactly is the relationship between Hamming codes and BCH codes? Can BCH do SECDED? And why does SECDED decoding contain none of those "complex algorithms" like PGZ or Chien search?
+Now that we have walked through BCH decoding, let's answer three common questions: how exactly do Hamming codes relate to BCH codes? Can BCH do SECDED? And why does SECDED decoding skip algorithms like PGZ and Chien search?
 
 ### Hamming Codes Are t=1 BCH
 
@@ -419,9 +419,9 @@ $$
 g(x) = m_1(x) = p(x)
 $$
 
-The generator polynomial is exactly the degree-$m$ primitive polynomial used to build the field. Parity bits $r = m$, data bits $k = 2^m - 1 - m$—precisely the Hamming code parameters.
+The generator polynomial is the degree-$m$ primitive polynomial used to build the field. That gives $r = m$ parity bits and $k = 2^m - 1 - m$ data bits, matching the Hamming code parameters.
 
-The parity check matrix view agrees: a $d = 3$ BCH code is essentially a single extension-field check equation $c(\alpha) = 0$ ($S_2 = S_1^2$ carries no new information). Expanding that equation over $GF(2)$ into $m$ binary equations, the columns of the check matrix are exactly the binary representations of $\alpha^0, \alpha^1, ..., \alpha^{n-1}$—i.e., "every nonzero $m$-bit column appears once", which is the classic definition of the Hamming parity check matrix (up to column ordering).
+The parity check matrix view agrees: a $d = 3$ BCH code has only a single extension-field check equation $c(\alpha) = 0$ ($S_2 = S_1^2$ adds no new information). Expanding it over $GF(2)$ into $m$ binary equations produces columns equal to the binary representations of $\alpha^0, \alpha^1, ..., \alpha^{n-1}$, meaning every nonzero $m$-bit column appears once. That is the classic Hamming parity check matrix (up to column ordering).
 
 The qualification again: only **primitive** Hamming codes ($n = 2^m - 1$) belong to the primitive BCH family; shortened Hamming codes are not BCH codes in standard form, and extended Hamming codes are not even cyclic.
 
@@ -439,9 +439,9 @@ $$
 g(x) = \operatorname{LCM}(m_1, m_2, m_3) = m_1 \cdot m_3
 $$
 
-which is identical to designed distance 5—the "designed distance 4" code is actually a DEC (double error correction) code with $d_{min} \geq 5$. The minimum distance of a binary primitive narrow-sense BCH code is always odd: $d = 3$ corrects only 1 (2 errors get miscorrected), $d = 5$ already corrects 2, and there is no setting that lands exactly on 4.
+which is identical to designed distance 5. So a "designed distance 4" code is actually a DEC (double error correction) code with $d_{min} \geq 5$. The minimum distance of a binary primitive narrow-sense BCH code is always odd: $d = 3$ corrects only 1 (2 errors get miscorrected), $d = 5$ already corrects 2, and there is no setting that lands exactly on 4.
 
-**The standard approach: extended BCH.** Add one overall parity bit to the $t = 1$ BCH code (i.e., the Hamming code); $d_{min}$ goes from 3 to 4, giving SECDED. The decoding decision needs only two flags:
+The common approach in practice is **extended BCH**: add one overall parity bit to the $t = 1$ BCH code (the Hamming code), bumping $d_{min}$ from 3 to 4 for SECDED. The decoding decision needs only two flags:
 
 | Overall parity | Syndrome | Conclusion |
 | --- | --- | --- |
@@ -450,27 +450,25 @@ which is identical to designed distance 5—the "designed distance 4" code is ac
 | passes | nonzero | 2-bit error, detected but not corrected |
 | fails | zero | the overall parity bit itself is wrong |
 
-The table assumes at most 2 errors. This generalizes the extended Hamming (8, 4) code. The price is that the code is no longer cyclic (length $2^m$ also fails the $2^m - 1$ form), but decoding only gains one overall-parity computation. SECDED in ECC (error-correcting code) memory is essentially this route.
+The table assumes at most 2 errors. This generalizes the extended Hamming (8, 4) code. The code is no longer cyclic (length $2^m$ also does not fit $2^m - 1$), but decoding only adds one overall-parity check. SECDED in ECC (error-correcting code) memory generally follows this route.
 
-Likewise, a $t = 2$ BCH code (e.g., (15, 7), $d_{min} = 5$) plus overall parity reaches $d_{min} = 6$ and can "correct 2, detect 3" (DECTED)—the real extension value of BCH beyond Hamming codes.
+Likewise, a $t = 2$ BCH code (such as (15, 7) with $d_{min} = 5$) plus overall parity reaches $d_{min} = 6$ and gives "correct 2, detect 3" (DECTED), which is where BCH extends beyond Hamming codes.
 
-The other route is to use a higher-distance BCH code in a reduced mode: a $d_{min} = 5$ BCH code used with $e = 1, s = 3$ ($1 + 3 + 1 = 5$) covers SECDED and detects one more. But the cost is poor: it spends $2m$ parity bits where extended Hamming needs only $m + 1$. For $m = 4$: BCH (15, 7) spends 8 parity bits; extended Hamming (16, 11) spends only 5. **For SECDED, the optimum is "$t = 1$ BCH + overall parity", i.e., the extended Hamming code**; the point of the BCH framework is generalizing this idea to correcting more bits.
+The other route is to run a higher-distance BCH code in a reduced mode: a $d_{min} = 5$ BCH code used with $e = 1, s = 3$ ($1 + 3 + 1 = 5$) covers SECDED and detects one more error. The parity cost is steep, though: $2m$ parity bits instead of $m + 1$. For $m = 4$, BCH (15, 7) spends 8 parity bits while extended Hamming (16, 11) spends 5. So if SECDED is all you need, "$t = 1$ BCH + overall parity" (extended Hamming) is the most economical choice; the BCH framework earns its keep when you need to correct more bits.
 
 ### t=1: The Decoding Operations Become Extremely Simple
 
-Now the third question answers itself: SECDED decoding is simple not because of a "simplified implementation", but because **with correction capability of only 1, the entire algebraic decoding mathematically reduces to extremely simple operations**. Watch each stage degenerate:
+Now for the third question. SECDED decoding is simple because at $t = 1$ the entire algebraic decoding pipeline collapses mathematically into trivial operations:
 
-1. **Syndrome computation → bit XORs**: $S_i = z(\alpha^i)$ normally requires multiplication in $GF(2^m)$, but at $t = 1$ only $S_1$ carries information ($S_2 = S_1^2$ is redundant), and $S_1 = \bm{z} \cdot \bm{H}^T$ over $GF(2)$ is just XORs of bits—no extension-field multiplication at all.
-2. **PGZ → not needed**: PGZ solves $S_1 \lambda_1 = S_2$, one extension-field division. But there is nothing to solve: for a single error at position $i$, $S_1 = \alpha^i$—**the syndrome value itself encodes the error position**. No locator coefficients needed.
-3. **Chien search → a single table lookup**: Chien search substitutes $\alpha^{-i}$ one by one, $O(n)$ serial. But at $t = 1$, "find $i$ such that $\alpha^i = S_1$" is just a discrete logarithm—one lookup in a log table. The classic Hamming layout uses the syndrome directly as a binary position index, skipping even the lookup.
-4. **Correction → flip one bit**: once located, XOR that bit with $1$.
-5. **SECDED decision → two Boolean flags**: the overall parity plus "is the syndrome zero" combine into the table above.
+1. **Syndrome computation collapses to bit XORs**: $S_i = z(\alpha^i)$ normally uses multiplication in $GF(2^m)$, but at $t = 1$ only $S_1$ carries information ($S_2 = S_1^2$ is redundant), and $S_1 = \bm{z} \cdot \bm{H}^T$ over $GF(2)$ is just bit XORs with no extension-field multiplication.
+2. **PGZ drops out**: PGZ would solve $S_1 \lambda_1 = S_2$, but for a single error at position $i$, $S_1 = \alpha^i$. The syndrome itself encodes the error position, so there is no locator polynomial to solve for.
+3. **Chien search collapses to a single lookup**: Chien search tries every $\alpha^{-i}$ in $O(n)$ steps, but at $t = 1$, finding $i$ such that $\alpha^i = S_1$ is just a discrete log lookup. The classic Hamming layout uses the syndrome directly as a binary position index, skipping even the table.
+4. **Correction flips one bit**: once located, XOR that bit with $1$.
+5. **SECDED decision uses two Boolean flags**: combine the overall parity check with whether the syndrome is zero using the table above.
 
-The whole decoding is nothing but XORs, table lookups, and bit flips—no iteration, no solving systems of equations, no extension-field multiply/divide.
+All that remains is XORs, a table lookup, and a bit flip, with no iteration and no system of equations to solve.
 
-**When are PGZ/BM/Chien actually needed?** At $t \geq 2$. With two errors, $S_1 = \alpha^{i_1} + \alpha^{i_2}$ no longer points at a position directly; only then must you solve for $\Lambda(x)$ and search its roots. BCH for NAND flash error correction ($t = 4 \sim 60+$) is the typical scenario.
-
-In one sentence: **the complexity comes from $t$, not from the name "BCH"**.
+PGZ, BM, and Chien search only become necessary at $t \geq 2$. With two errors, $S_1 = \alpha^{i_1} + \alpha^{i_2}$ no longer points directly to a single position, so you have to solve for $\Lambda(x)$ and search for its roots—as in NAND flash error correction where $t$ can be $4$ to $60+$. Ultimately, the complexity comes from $t$, not from calling it BCH.
 
 ## Summary
 

@@ -16,13 +16,17 @@ const title = 'Projects and Writing';
 	<body>
 		<Header />
 		<main>
-			<h1>{title}</h1>
 			<p>{SITE_DESCRIPTION}</p>
 			<section aria-labelledby="home-projects">
 				<h2 id="home-projects">Projects</h2>
 				<ProjectList />
 			</section>
-			<p><a href="/blog">Read the blog</a></p>
+			<section aria-labelledby="home-blog">
+				<h2 id="home-blog">Blog</h2>
+				<ul>
+					<li><a href="/blog">Read the blog</a></li>
+				</ul>
+			</section>
 		</main>
 		<Footer />
 	</body>

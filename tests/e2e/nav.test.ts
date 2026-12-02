@@ -49,13 +49,15 @@ test('the Projects navigation opens the Bus Generator project page', async ({ pa
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
-test('Home lists Bus Generator before the blog link', async ({ page }) => {
+test('Home has Projects and Blog sections without an H1', async ({ page }) => {
 	await page.goto('/');
 	await expect(page).toHaveTitle('Projects and Writing');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
 	const main = page.getByRole('main');
-	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Projects and Writing');
-	await expect(main.locator(':scope > :last-child').getByRole('link', { name: 'Read the blog' })).toHaveAttribute('href', '/blog');
-	const projects = main.getByRole('region', { name: 'Projects' });
+	await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Projects', 'Blog']);
+	const blog = main.getByRole('region', { name: 'Blog', exact: true });
+	await expect(blog.getByRole('link', { name: 'Read the blog' })).toHaveAttribute('href', '/blog');
+	const projects = main.getByRole('region', { name: 'Projects', exact: true });
 	const project = projects.getByRole('listitem').filter({ hasText: 'Bus Generator' });
 	await expect(project).toContainText('Verilog AXI4-Lite control and status register');
 	await project.getByRole('link', { name: 'Bus Generator', exact: true }).click();

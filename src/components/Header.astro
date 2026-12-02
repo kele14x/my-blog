@@ -6,7 +6,10 @@ import HeaderLink from './HeaderLink.astro';
 <header>
 	<nav>
 		<h2>
-			<a href="/">{SITE_TITLE}</a>
+			<a class="site-brand" href="/">
+				<img src="/iced-cola-icon.jpg" width="32" height="32" alt="" />
+				<span>{SITE_TITLE}</span>
+			</a>
 		</h2>
 		<div class="internal-links">
 			<HeaderLink href="/">Home</HeaderLink>
@@ -125,9 +128,17 @@ import HeaderLink from './HeaderLink.astro';
 		font-size: 1em;
 	}
 
-	h2 a,
-	h2 a.active {
-		text-decoration: none;
+	nav .site-brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45em;
+		padding-block: 0;
+		border-bottom: 0;
+		white-space: nowrap;
+	}
+	.site-brand img {
+		flex: none;
+		border-radius: 5px;
 	}
 	nav {
 		display: flex;
@@ -147,6 +158,9 @@ import HeaderLink from './HeaderLink.astro';
 	.internal-links {
 		display: flex;
 		align-items: center;
+	}
+	.internal-links a {
+		font-size: 0.875em;
 	}
 	@media (max-width: 440px) {
 		nav,

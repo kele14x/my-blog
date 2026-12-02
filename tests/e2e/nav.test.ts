@@ -33,12 +33,14 @@ test('the Projects navigation opens the Bus Generator project page', async ({ pa
 	await page.getByRole('navigation').getByRole('link', { name: 'Projects', exact: true }).click();
 
 	await expect(page).toHaveURL(/\/projects\/?$/);
+	await expect(page).toHaveTitle('Projects | kele14.com');
 	await expect(page.locator('.internal-links a.active')).toHaveText('Projects');
 	const main = page.getByRole('main');
 	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Projects');
 	await main.getByRole('link', { name: 'Bus Generator', exact: true }).click();
 
 	await expect(page).toHaveURL('/projects/bus-generator/');
+	await expect(page).toHaveTitle('Bus Generator | kele14.com');
 	await expect(page.locator('.internal-links a.active')).toHaveText('Projects');
 	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Bus Generator');
 	await expect(main.getByRole('link', { name: 'View Bus Generator on GitHub' })).toHaveAttribute(
@@ -51,7 +53,12 @@ test('the Projects navigation opens the Bus Generator project page', async ({ pa
 
 test('Home has Projects and Blog sections without an H1', async ({ page }) => {
 	await page.goto('/');
-	await expect(page).toHaveTitle('Projects and Writing');
+	await expect(page).toHaveTitle('Home | kele14.com');
+	const siteLink = page.getByRole('navigation').getByRole('link', { name: '可乐 Si', exact: true });
+	await expect(siteLink).toHaveAttribute('href', '/');
+	const icon = siteLink.locator('img');
+	await expect(icon).toBeVisible();
+	await expect(icon).toHaveJSProperty('naturalWidth', 128);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
 	const main = page.getByRole('main');
 	await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Projects', 'Blog']);
@@ -64,9 +71,21 @@ test('Home has Projects and Blog sections without an H1', async ({ page }) => {
 	await expect(page).toHaveURL('/projects/bus-generator/');
 });
 
+test('blog posts use their own title followed by the site domain', async ({ page }) => {
+	await page.goto('/blog/fec-introduction-en/');
+	const heading = page.getByRole('main').getByRole('heading', { level: 1 });
+	await expect(page).toHaveTitle(`${(await heading.innerText()).trim()} | kele14.com`);
+});
+
+test('the 404 page uses the site title format', async ({ page }) => {
+	await page.goto('/404.html');
+	await expect(page).toHaveTitle('404 — Page not found | kele14.com');
+});
+
 test('the blog index uses a page heading and highlights post titles and dates on hover', async ({ page }) => {
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.goto('/blog/');
+	await expect(page).toHaveTitle('Blog | kele14.com');
 
 	const main = page.getByRole('main');
 	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Blog');

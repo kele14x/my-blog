@@ -78,6 +78,40 @@ test.describe('manual toggle', () => {
 		expect(await page.evaluate(() => sessionStorage.getItem('theme'))).toBe('light');
 	});
 
+	test('keeps the dark canvas and icon on navigation before the toggle initializes', async ({ page }) => {
+		await page.emulateMedia({ colorScheme: 'light' });
+		await page.goto('/');
+		await page.locator(TOGGLE).click();
+		await expectTheme(page, 'dark');
+
+		// Skip deferred modules on the destination, but keep the inline head bootstrap.
+		await page.route('**/blog/', async (route) => {
+			const response = await route.fetch();
+			const body = (await response.text()).replaceAll('<script type="module"', '<script type="text/plain"');
+			await route.fulfill({ response, body });
+		});
+		let releaseStyles!: () => void;
+		const stylesReady = new Promise<void>((resolve) => { releaseStyles = resolve; });
+		await page.route('**/*.css', async (route) => {
+			await stylesReady;
+			await route.continue();
+		});
+
+		try {
+			await page.goto('/blog/', { waitUntil: 'commit' });
+			await expect(page.locator('html')).toHaveCSS('background-color', DARK_BG);
+			await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+		} finally {
+			releaseStyles();
+		}
+
+		await expectTheme(page, 'dark');
+		const toggle = page.locator(TOGGLE);
+		await expect(toggle).toHaveAttribute('aria-label', 'Switch theme'); // Module did not run.
+		await expect(toggle.locator('.icon-light')).toBeVisible();
+		await expect(toggle.locator('.icon-dark')).toBeHidden();
+	});
+
 	for (const theme of ['light', 'dark'] as const) {
 		const system = theme === 'dark' ? 'light' : 'dark';
 
@@ -215,6 +249,9 @@ test.describe('navbar divider', () => {
 				await expect(page.locator('header')).toHaveCSS('box-shadow', 'none');
 				await expect(page.locator('header')).toHaveCSS('border-bottom',
 					system === 'dark' ? '1px solid rgb(52, 60, 78)' : '1px solid rgb(229, 233, 240)');
+				const toggle = page.locator(TOGGLE);
+				await expect(toggle.locator(system === 'dark' ? '.icon-light' : '.icon-dark')).toBeVisible();
+				await expect(toggle.locator(system === 'dark' ? '.icon-dark' : '.icon-light')).toBeHidden();
 			});
 		}
 	});

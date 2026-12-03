@@ -20,6 +20,25 @@ const socialTitle = `${title} | ${SITE_TITLE}`;
 <!-- Global Metadata -->
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
+<!-- Paint the page canvas without waiting for the shared stylesheet. -->
+<style is:inline>
+	:root {
+		color-scheme: light;
+		--page-bg: #fff;
+		background-color: var(--page-bg);
+	}
+	:root[data-theme='dark'] {
+		color-scheme: dark;
+		--page-bg: #14161c;
+	}
+	@media (prefers-color-scheme: dark) {
+		:root:not([data-theme='light']) {
+			color-scheme: dark;
+			--page-bg: #14161c;
+		}
+	}
+</style>
 <!-- Restore this tab's choices before rendering to avoid a theme/font flash. -->
 <script is:inline>
 	try {

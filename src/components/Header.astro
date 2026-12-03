@@ -34,8 +34,8 @@ import HeaderLink from './HeaderLink.astro';
 				type="button"
 				id="font-toggle"
 				class="font-toggle"
-				aria-label="Switch to serif font"
-				title="Switch to serif font"
+				aria-label="Switch reading font"
+				title="Switch reading font"
 			>
 				<span class="icon-serif" aria-hidden="true">Aa</span>
 				<span class="icon-sans" aria-hidden="true">Aa</span>
@@ -61,7 +61,6 @@ import HeaderLink from './HeaderLink.astro';
 	const apply = () => {
 		const theme = resolved();
 		root.dataset.theme = theme;
-		button.dataset.theme = theme;
 		const label = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
 		button.setAttribute('aria-label', label);
 		button.title = label;
@@ -98,7 +97,6 @@ import HeaderLink from './HeaderLink.astro';
 
 	const applyFont = () => {
 		htmlRoot.dataset.font = font;
-		fontButton.dataset.font = font;
 		const label = font === 'serif' ? 'Switch to sans-serif font' : 'Switch to serif font';
 		fontButton.setAttribute('aria-label', label);
 		fontButton.title = label;
@@ -198,19 +196,25 @@ import HeaderLink from './HeaderLink.astro';
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 	}
-	/* Show the icon of the theme you would switch to: moon in light mode,
-	   sun in dark mode. Before the script runs, default to the moon. */
+	/* Use the page theme so the icon is correct before the toggle script runs. */
 	.theme-toggle .icon-light {
 		display: none;
 	}
-	.theme-toggle[data-theme='dark'] .icon-dark {
+	:global(html[data-theme='dark']) .theme-toggle .icon-dark {
 		display: none;
 	}
-	.theme-toggle[data-theme='dark'] .icon-light {
+	:global(html[data-theme='dark']) .theme-toggle .icon-light {
 		display: block;
 	}
-	/* Show the "Aa" of the font you would switch to: serif while reading
-	   sans, sans while reading serif. Before the script runs, show serif. */
+	@media (prefers-color-scheme: dark) {
+		:global(html:not([data-theme='light'])) .theme-toggle .icon-dark {
+			display: none;
+		}
+		:global(html:not([data-theme='light'])) .theme-toggle .icon-light {
+			display: block;
+		}
+	}
+	/* Show the other font using the page's font choice, even before the script runs. */
 	.font-toggle span {
 		font-size: 15px;
 		font-weight: 700;
@@ -223,10 +227,10 @@ import HeaderLink from './HeaderLink.astro';
 		display: none;
 		font-family: var(--font-sans);
 	}
-	.font-toggle[data-font='serif'] .icon-serif {
+	:global(html[data-font='serif']) .font-toggle .icon-serif {
 		display: none;
 	}
-	.font-toggle[data-font='serif'] .icon-sans {
+	:global(html[data-font='serif']) .font-toggle .icon-sans {
 		display: block;
 	}
 </style>

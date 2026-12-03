@@ -5,6 +5,8 @@
  */
 
 :root {
+	/* Keep the layout from shifting when a page needs a vertical scrollbar. */
+	scrollbar-gutter: stable;
 	color-scheme: light;
 	/* Body text font. Sans by default; the header toggle switches to serif
 	   for this tab only (sessionStorage). Code keeps its monospace font. */

@@ -19,8 +19,11 @@ test('defaults to sans with no stored choice', async ({ page }) => {
 	expect(await page.evaluate(() => sessionStorage.getItem('font'))).toBeNull();
 });
 
-for (const path of ['/', '/blog/fpga-reset-design/']) {
-	test(`reading in both font modes downloads no fonts on ${path}`, async ({ page }) => {
+for (const { path, hasMath } of [
+	{ path: '/', hasMath: false },
+	{ path: '/blog/fpga-reset-design/', hasMath: true },
+]) {
+	test(`reading fonts cause no downloads on ${path}`, async ({ page }) => {
 		const fontRequests: string[] = [];
 		page.on('request', (request) => {
 			if (request.resourceType() === 'font') fontRequests.push(request.url());
@@ -29,13 +32,20 @@ for (const path of ['/', '/blog/fpga-reset-design/']) {
 		await expectFont(page, 'sans');
 		await page.evaluate(() => document.fonts.ready);
 		await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(0);
-		await page.locator(TOGGLE).click();
-		await expectFont(page, 'serif');
-		await page.evaluate(() => document.fonts.ready);
-		await page.locator(TOGGLE).click();
-		await expectFont(page, 'sans');
-		await page.evaluate(() => document.fonts.ready);
-		expect(fontRequests).toEqual([]);
+
+		// Only the math article may load KaTeX fonts, and only independently of the toggle.
+		const initialRequests = [...fontRequests];
+		const unexpectedRequests = hasMath
+			? initialRequests.filter((url) => !/^\/_astro\/KaTeX_[^/]+\.(woff2?|ttf)$/.test(new URL(url).pathname))
+			: initialRequests;
+		expect(unexpectedRequests).toEqual([]);
+
+		for (const font of ['serif', 'sans'] as const) {
+			await page.locator(TOGGLE).click();
+			await expectFont(page, font);
+			await page.evaluate(() => document.fonts.ready);
+			expect(fontRequests).toEqual(initialRequests);
+		}
 	});
 }
 

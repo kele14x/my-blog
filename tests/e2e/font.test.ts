@@ -82,6 +82,29 @@ test('serif choice survives reloads, navigation and back/forward', async ({ page
 	expect(await page.evaluate(() => sessionStorage.getItem('font'))).toBe('serif');
 });
 
+for (const font of ['serif', 'sans'] as const) {
+	test(`saved ${font} keeps the correct icon on navigation before the toggle initializes`, async ({ page }) => {
+		await page.goto('/');
+		const toggle = page.locator(TOGGLE);
+		await toggle.click(); // Save serif first, even when testing an explicit sans choice.
+		if (font === 'sans') await toggle.click();
+		await expectFont(page, font);
+
+		// Keep the early font restore, but prevent the deferred toggle script from running.
+		await page.route(/\/blog\/?$/, async (route) => {
+			const response = await route.fetch();
+			const body = (await response.text()).replaceAll('<script type="module"', '<script type="text/plain"');
+			await route.fulfill({ response, body });
+		});
+		await page.getByRole('link', { name: 'Blog', exact: true }).click();
+		await expect(page).toHaveURL(/\/blog\/?$/);
+		await expectFont(page, font);
+		await expect(toggle).toHaveAttribute('aria-label', 'Switch reading font');
+		await expect(toggle.locator(font === 'serif' ? '.icon-sans' : '.icon-serif')).toBeVisible();
+		await expect(toggle.locator(font === 'serif' ? '.icon-serif' : '.icon-sans')).toBeHidden();
+	});
+}
+
 test('choice is session-only; fresh tabs and contexts start with sans', async ({ page, context, browser, baseURL }) => {
 	await page.goto('/');
 	await page.locator(TOGGLE).click();

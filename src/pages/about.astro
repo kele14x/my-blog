@@ -8,10 +8,6 @@ import Header from '../components/Header.astro';
 <html lang="en">
 	<head>
 		<BaseHead title="About" description="About kele14." />
-		<script
-			type="module"
-			src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"
-		></script>
 	</head>
 	<body>
 		<Header />
@@ -50,6 +46,8 @@ import Header from '../components/Header.astro';
 </html>
 
 <script>
+	import '@google/model-viewer';
+
 	const viewer = document.getElementById('ship-viewer');
 	const fallback = document.getElementById('model-fallback');
 	viewer?.addEventListener('error', () => {

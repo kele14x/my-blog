@@ -1,0 +1,133 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<BaseHead title="About" description="About kele14." />
+		<script
+			type="module"
+			src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"
+		></script>
+	</head>
+	<body>
+		<Header />
+		<main>
+			<h1>About</h1>
+			<div class="model-stage">
+				<div class="model-frame">
+					<model-viewer
+						id="ship-viewer"
+						src="/models/ship.glb"
+						alt="Interactive 3D wooden ship model"
+						camera-controls
+						disable-pan
+						auto-rotate
+						rotation-per-second="12deg"
+						interaction-prompt="none"
+						environment-image="neutral"
+						tone-mapping="commerce"
+						exposure="1.15"
+						shadow-intensity="1.35"
+						shadow-softness="0.85"
+						camera-target="0.15m 2.05m 0m"
+						camera-orbit="38deg 74deg 108%"
+						min-camera-orbit="auto 12deg 65%"
+						max-camera-orbit="auto 97deg 180%"
+						touch-action="pan-y"
+					></model-viewer>
+					<p class="model-fallback" id="model-fallback" hidden>
+						Model file <code>/models/ship.glb</code> could not be loaded.
+					</p>
+				</div>
+			</div>
+		</main>
+		<Footer />
+	</body>
+</html>
+
+<script>
+	const viewer = document.getElementById('ship-viewer');
+	const fallback = document.getElementById('model-fallback');
+	viewer?.addEventListener('error', () => {
+		if (fallback) fallback.hidden = false;
+	});
+</script>
+
+<style>
+	.model-stage {
+		margin: 1.5rem 0 0;
+	}
+	.model-frame {
+		position: relative;
+		width: 100%;
+		height: 440px;
+		border: 1px solid rgb(var(--gray-light));
+		border-radius: 10px;
+		overflow: hidden;
+		/* Light studio wall transitioning into a grounded floor plane */
+		background:
+			radial-gradient(ellipse 68% 32% at 50% 78%, rgb(15 23 42 / 7%) 0%, transparent 72%),
+			linear-gradient(
+				to bottom,
+				#f6f7f9 0%,
+				#eef1f5 64%,
+				#e3e7ee 67%,
+				#eceff4 100%
+			);
+	}
+	:global(html[data-theme='dark']) .model-frame {
+		background:
+			radial-gradient(ellipse 65% 42% at 50% 42%, rgb(148 163 184 / 12%) 0%, transparent 70%),
+			linear-gradient(
+				to bottom,
+				#1c202a 0%,
+				#171a22 64%,
+				#11141b 67%,
+				#181c26 100%
+			);
+	}
+	@media (prefers-color-scheme: dark) {
+		:global(html:not([data-theme='light'])) .model-frame {
+			background:
+				radial-gradient(ellipse 65% 42% at 50% 42%, rgb(148 163 184 / 12%) 0%, transparent 70%),
+				linear-gradient(
+					to bottom,
+					#1c202a 0%,
+					#171a22 64%,
+					#11141b 67%,
+					#181c26 100%
+				);
+		}
+	}
+	model-viewer {
+		display: block;
+		width: 100%;
+		height: 100%;
+		--poster-color: transparent;
+	}
+	.model-fallback {
+		position: absolute;
+		inset: 0;
+		margin: 0;
+		padding: 1.5rem;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+		font-size: 0.9rem;
+		color: rgb(var(--gray));
+		background: var(--surface);
+	}
+	.model-fallback[hidden] {
+		display: none;
+	}
+	@media (max-width: 720px) {
+		.model-frame {
+			height: 340px;
+		}
+	}
+</style>

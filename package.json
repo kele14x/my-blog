@@ -19,6 +19,7 @@
     "@astrojs/mdx": "^8.1.6",
     "@astrojs/rss": "^4.0.19",
     "@astrojs/sitemap": "^3.7.5",
+    "@google/model-viewer": "^4.4.0",
     "astro": "^7.4.12",
     "katex": "^0.19.1",
     "rehype-katex": "^7.0.1",

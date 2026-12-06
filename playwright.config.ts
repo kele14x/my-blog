@@ -27,10 +27,9 @@ export default defineConfig({
 	},
 	projects: [
 		{
-			name: 'chrome',
-			// Reuse the locally installed Google Chrome instead of downloading
-			// Playwright's bundled browsers.
-			use: { ...devices['Desktop Chrome'], channel: 'chrome' },
+			name: 'chromium',
+			// Playwright's bundled Chromium (install with `npx playwright install chromium`).
+			use: { ...devices['Desktop Chrome'] },
 		},
 	],
 });

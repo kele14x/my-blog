@@ -22,9 +22,9 @@ npm test          # unit tests, node --test, tests/*.test.ts
 npm run test:e2e  # browser tests, Playwright, tests/e2e/
 ```
 
-Put new unit tests in `tests/` and browser tests in `tests/e2e/`. Playwright reuses the
-locally installed Google Chrome (`channel: 'chrome'`) and builds + previews the site
-itself on port 4399, so no server needs to be started by hand. `npm run test:e2e:ui`
+Put new unit tests in `tests/` and browser tests in `tests/e2e/`. Playwright uses its
+bundled Chromium (install once with `npx playwright install chromium`) and builds +
+previews the site itself on port 4399, so no server needs to be started by hand. `npm run test:e2e:ui`
 opens the interactive UI mode; failures keep a trace at `test-results/`, viewable with
 `npx playwright show-trace <path/to/trace.zip>`.
 

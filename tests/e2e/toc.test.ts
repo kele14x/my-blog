@@ -35,7 +35,9 @@ test.describe('table of contents', () => {
 			const prose = document.querySelector('.prose')!.getBoundingClientRect();
 			return {
 				leftGap: prose.left,
-				rightGap: document.documentElement.clientWidth - toc.right,
+				// Measure from the body, the box the layout is centered in; with
+				// `scrollbar-gutter: stable` it can be narrower than clientWidth.
+				rightGap: document.body.getBoundingClientRect().right - toc.right,
 				tocLeft: toc.left,
 				proseRight: prose.right,
 			};

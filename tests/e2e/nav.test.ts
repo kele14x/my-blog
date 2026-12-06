@@ -48,7 +48,13 @@ test('the Projects navigation opens the Bus Generator project page', async ({ pa
 		'https://github.com/kele14x/bus-generator',
 	);
 	await expect(main.locator('pre code')).toContainText('uv run bus-generator samples/gpio.rdl');
-	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+	// No horizontal overflow. Compare against clientWidth rather than the viewport
+	// width: `scrollbar-gutter: stable` may reserve space for a scrollbar.
+	const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+		scrollWidth: document.documentElement.scrollWidth,
+		clientWidth: document.documentElement.clientWidth,
+	}));
+	expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 });
 
 test('Home has Projects and Blog sections without an H1', async ({ page }) => {

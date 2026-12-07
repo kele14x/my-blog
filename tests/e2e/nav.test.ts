@@ -199,3 +199,12 @@ for (const { path, locale } of [
 		await expect(time).toHaveText(expected);
 	});
 }
+
+test('the About model shows a poster until the model loads', async ({ page, request }) => {
+	await page.goto('/about/');
+	const poster = await page.locator('#ship-viewer').getAttribute('poster');
+	expect(poster).toBe('/models/ship-poster.webp');
+	const response = await request.get(poster!);
+	await expect(response).toBeOK();
+	expect(response.headers()['content-type']).toBe('image/webp');
+});

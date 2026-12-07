@@ -119,18 +119,83 @@ test('the blog index displays publication dates in UTC', async ({ page }) => {
 	expect(dates.map(({ text }) => text)).toEqual(dates.map(({ expected }) => expected));
 });
 
-test('the RSS feed lists newest posts first, breaking date ties by ID', async ({ page, request }) => {
-	const response = await request.get('/rss.xml');
-	await expect(response).toBeOK();
+for (const { path, lang, language } of [
+	{ path: '/rss.xml', lang: 'en', language: 'en' },
+	{ path: '/rss-zh.xml', lang: 'zh', language: 'zh-cn' },
+]) {
+	test(`${path} lists only ${lang} posts, newest first, breaking date ties by ID`, async ({ page, request }) => {
+		const response = await request.get(path);
+		await expect(response).toBeOK();
 
-	const items = await page.evaluate((xml) => {
-		const feed = new DOMParser().parseFromString(xml, 'application/xml');
-		return Array.from(feed.querySelectorAll('channel > item'), (item) => ({
-			date: Date.parse(item.querySelector('pubDate')!.textContent!),
-			id: new URL(item.querySelector('link')!.textContent!).pathname.slice('/blog/'.length, -1),
+		const feed = await page.evaluate((xml) => {
+			const doc = new DOMParser().parseFromString(xml, 'application/xml');
+			return {
+				language: doc.querySelector('channel > language')?.textContent,
+				items: Array.from(doc.querySelectorAll('channel > item'), (item) => ({
+					date: Date.parse(item.querySelector('pubDate')!.textContent!),
+					link: item.querySelector('link')!.textContent!,
+				})),
+			};
+		}, await response.text());
+		expect(feed.language).toBe(language);
+		const items = feed.items.map(({ date, link }) => ({
+			date,
+			id: new URL(link).pathname.slice('/blog/'.length, -1),
 		}));
-	}, await response.text());
-	expect(items.length).toBeGreaterThan(1);
-	expect(items.every(({ date }) => Number.isFinite(date))).toBe(true);
-	expect(items).toEqual(items.toSorted((a, b) => b.date - a.date || a.id.localeCompare(b.id, 'en')));
+		expect(items.length).toBeGreaterThan(1);
+		expect(items.every(({ date }) => Number.isFinite(date))).toBe(true);
+		expect(items).toEqual(items.toSorted((a, b) => b.date - a.date || a.id.localeCompare(b.id, 'en')));
+
+		for (const { id } of items) {
+			const html = await (await request.get(`/blog/${id}/`)).text();
+			expect(html.match(/<html lang="([^"]+)"/)?.[1].startsWith(lang), id).toBe(true);
+		}
+	});
+}
+
+test('every page links both language feeds', async ({ page }) => {
+	await page.goto('/');
+	const feeds = page.locator('link[rel="alternate"][type="application/rss+xml"]');
+	await expect(feeds).toHaveCount(2);
+	const hrefs = await feeds.evaluateAll((links) => links.map((link) => new URL((link as HTMLLinkElement).href).pathname));
+	expect(hrefs).toEqual(['/rss.xml', '/rss-zh.xml']);
 });
+
+test('posts are shared as articles with the default image', async ({ page, request }) => {
+	const meta = (property: string) => page.locator(`meta[property="${property}"]`);
+
+	await page.goto('/blog/8b10b-encoding/');
+	await expect(meta('og:type')).toHaveAttribute('content', 'article');
+	const published = await meta('article:published_time').getAttribute('content');
+	const dateTime = await page.locator('.title time').first().getAttribute('datetime');
+	expect(published).toBe(dateTime);
+	const image = await meta('og:image').getAttribute('content');
+	expect(image).toBe('https://kele14.com/og-default.png');
+	await expect(meta('og:image:width')).toHaveAttribute('content', '1200');
+	await expect(meta('og:image:height')).toHaveAttribute('content', '630');
+	await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+	await expect(await request.get(new URL(image!).pathname)).toBeOK();
+
+	await page.goto('/about/');
+	await expect(meta('og:type')).toHaveAttribute('content', 'website');
+	await expect(meta('article:published_time')).toHaveCount(0);
+	await expect(meta('og:image')).toHaveAttribute('content', 'https://kele14.com/og-default.png');
+});
+
+for (const { path, locale } of [
+	{ path: '/blog/8b10b-encoding/', locale: 'zh-CN' },
+	{ path: '/blog/8b10b-encoding-en/', locale: 'en-US' },
+]) {
+	test(`${path} shows its date in the post's language`, async ({ page }) => {
+		await page.goto(path);
+		const time = page.locator('.title time').first();
+		const expected = await time.evaluate(
+			(element, locale) =>
+				new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+					new Date((element as HTMLTimeElement).dateTime),
+				),
+			locale,
+		);
+		await expect(time).toHaveText(expected);
+	});
+}

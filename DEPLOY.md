@@ -2,15 +2,9 @@
 
 This is an Astro blog. Source lives on GitHub; Cloudflare Pages builds and hosts it; your domain (DNS already on Cloudflare) binds automatically.
 
-## 0. Before deploying: set your domain
+## 0. Site settings
 
-Edit `astro.config.mjs` and replace `https://example.com` with your real domain, e.g.:
-
-```js
-site: 'https://yourdomain.com',
-```
-
-Also customize `src/consts.ts` (site title/description) and the About page at `src/pages/about.astro`.
+`site` in `astro.config.mjs` is set to `https://kele14.com`. It drives canonical URLs, RSS links, the sitemap and Open Graph URLs, so update it if the domain ever changes. The site title and description live in `src/consts.ts`.
 
 ## 1. Push to GitHub
 
@@ -33,7 +27,7 @@ git push -u origin main
    - **Framework preset:** Astro
    - **Build command:** `npm run build`
    - **Build output directory:** `dist`
-   - Node version is pinned to 24 via the `.node-version` file (Astro 7 requires Node >= 22).
+   - Cloudflare builds with Node 24, pinned by the `.node-version` file. The minimum supported version is Node 22.23.4 (`engines` in `package.json`, matching Astro 7).
 4. **Save and Deploy.** First build takes a few minutes.
 5. Verify the site at `https://my-blog-xxx.pages.dev`.
 
@@ -100,17 +94,21 @@ Repeat for `www.yourdomain.com`. The apex CNAME works because Cloudflare flatten
 
 ## 4. Write posts
 
-Posts are Markdown/MDX files in `src/content/blog/`. Create a new file, e.g. `src/content/blog/hello-world.md`:
+Posts are Markdown/MDX files in `src/content/blog/`. Each post has a Chinese and an English version that share a `translationKey`; by convention the English file name ends in `-en`. For example, `src/content/blog/hello-world.md`:
 
 ```markdown
 ---
-title: 'Hello World'
-description: 'My first post'
-pubDate: 'Nov 18 2026'
+title: '你好，世界'
+description: '第一篇文章'
+lang: 'zh-Hans'
+translationKey: 'hello-world'
+pubDate: '2026-11-18'
 ---
 
-Write your post here.
+正文写在这里。
 ```
+
+and `src/content/blog/hello-world-en.md` with `lang: 'en'` and the same `translationKey`. Chinese posts go into `/rss-zh.xml`, English posts into `/rss.xml`.
 
 Then `git add`, `commit`, `push` — Cloudflare rebuilds and publishes automatically.
 
@@ -124,6 +122,6 @@ npm run build    # production build into dist/
 
 ## Troubleshooting
 
-- **Build fails on Cloudflare:** check the Node version (needs >= 22; `.node-version` handles this) and that output dir is `dist`.
+- **Build fails on Cloudflare:** check the Node version (needs >= 22.23.4; `.node-version` pins 24) and that output dir is `dist`.
 - **Custom domain stuck Pending:** confirm the CNAME record exists in DNS and the proxy (orange cloud) is on; wait a few minutes for the cert.
-- **Wrong canonical/RSS links:** you forgot to update `site` in `astro.config.mjs`.
+- **Wrong canonical/RSS links:** check `site` in `astro.config.mjs`.

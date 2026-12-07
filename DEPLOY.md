@@ -27,7 +27,7 @@ git push -u origin main
    - **Framework preset:** Astro
    - **Build command:** `npm run build`
    - **Build output directory:** `dist`
-   - Cloudflare builds with Node 24, pinned by the `.node-version` file. The minimum supported version is Node 22.23.4 (`engines` in `package.json`, matching Astro 7).
+   - Cloudflare builds with Node 26, pinned by the `.node-version` file. The minimum supported version is Node 22.23.4 (`engines` in `package.json`, matching Astro 7).
 4. **Save and Deploy.** First build takes a few minutes.
 5. Verify the site at `https://my-blog-xxx.pages.dev`.
 
@@ -122,6 +122,6 @@ npm run build    # production build into dist/
 
 ## Troubleshooting
 
-- **Build fails on Cloudflare:** check the Node version (needs >= 22.23.4; `.node-version` pins 24) and that output dir is `dist`.
+- **Build fails on Cloudflare:** check the Node version (needs >= 22.23.4; `.node-version` pins 26) and that output dir is `dist`.
 - **Custom domain stuck Pending:** confirm the CNAME record exists in DNS and the proxy (orange cloud) is on; wait a few minutes for the cert.
 - **Wrong canonical/RSS links:** check `site` in `astro.config.mjs`.

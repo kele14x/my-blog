@@ -31,7 +31,7 @@ Source of [kele14.com](https://kele14.com): a bilingual (Chinese/English) blog w
 
 ## Commands
 
-Requires Node 22.23.4 or later. Cloudflare builds with Node 24 (`.node-version`).
+Requires Node 22.23.4 or later. Cloudflare builds with Node 26 (`.node-version`).
 
 | Command                | Action                                                |
 | :--------------------- | :---------------------------------------------------- |

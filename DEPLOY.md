@@ -31,7 +31,7 @@ git push -u origin main
 4. **Save and Deploy.** First build takes a few minutes.
 5. Verify the site at `https://my-blog-xxx.pages.dev`.
 
-Every `git push` to `main` now auto-deploys. Other branches get preview URLs.
+Every `git push` to `main` now auto-deploys. Preview deployments are set to None in the project's branch control settings, so only `main` is built.
 
 ## 3. Bind your custom domain (DNS already on Cloudflare)
 

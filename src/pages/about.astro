@@ -47,7 +47,14 @@ import Header from '../components/Header.astro';
 </html>
 
 <script>
-	import '@google/model-viewer';
+	import { ModelViewerElement } from '@google/model-viewer';
+
+	// ship.glb uses EXT_meshopt_compression. model-viewer already bundles the
+	// meshopt decoder (from three.js) but only enables it once a decoder URL is
+	// set; it loads that URL as a script and then uses its bundled copy. An
+	// empty script turns the decoder on without fetching anything. Must run
+	// before the element loads its model, i.e. right after the import.
+	ModelViewerElement.meshoptDecoderLocation = 'data:text/javascript,';
 
 	const viewer = document.getElementById('ship-viewer');
 	const fallback = document.getElementById('model-fallback');

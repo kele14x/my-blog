@@ -208,3 +208,19 @@ test('the About model shows a poster until the model loads', async ({ page, requ
 	await expect(response).toBeOK();
 	expect(response.headers()['content-type']).toBe('image/webp');
 });
+
+test('the About model is meshopt-compressed and still loads', async ({ page, request }) => {
+	const glb = await (await request.get('/models/ship.glb')).body();
+	// Keep the download small; the uncompressed export was 1.38 MB.
+	expect(glb.length).toBeLessThan(700_000);
+	const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
+	expect(json.extensionsRequired).toContain('EXT_meshopt_compression');
+
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await page.goto('/about/');
+	const viewer = page.locator('#ship-viewer');
+	await expect.poll(() => viewer.evaluate((element) => (element as HTMLElement & { loaded: boolean }).loaded)).toBe(true);
+	await expect(page.locator('#model-fallback')).toBeHidden();
+	expect(errors).toEqual([]);
+});

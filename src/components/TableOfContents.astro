@@ -107,7 +107,8 @@ const closeLabel = lang.startsWith('zh') ? '关闭目录' : 'Close table of cont
 				toggle.focus();
 			}
 		};
-		toggle.addEventListener('click', () => setOpen(popup.hidden));
+		// `hidden` may also be the string 'until-found', which still means hidden.
+		toggle.addEventListener('click', () => setOpen(Boolean(popup.hidden)));
 		popup.querySelector('.toc-close')!.addEventListener('click', () => setOpen(false));
 		// Jump first, then close, so the reader lands on the section.
 		popup.addEventListener('click', (event) => {

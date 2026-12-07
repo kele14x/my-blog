@@ -17,11 +17,17 @@ type Props = CollectionEntry<'blog'>['data'] & {
 };
 
 const { title, description, pubDate, updatedDate, heroImage, postId, translationKey, lang = 'en', translations, headings } = Astro.props;
+const isZh = lang.startsWith('zh');
 ---
 
 <html lang={lang}>
 	<head>
-		<BaseHead title={title} description={description} image={heroImage} />
+		<BaseHead
+			title={title}
+			description={description}
+			image={heroImage}
+			article={{ publishedTime: pubDate, modifiedTime: updatedDate }}
+		/>
 		{translations.map((translation) => (
 			<link rel="alternate" hreflang={translation.lang} href={new URL(translation.href, Astro.site)} />
 		))}
@@ -110,16 +116,17 @@ const { title, description, pubDate, updatedDate, heroImage, postId, translation
 				<div class="prose">
 					<div class="title">
 						<div class="date">
-							<FormattedDate date={pubDate} />
+							<FormattedDate date={pubDate} lang={lang} />
 							{updatedDate && (
 								<div class="last-updated-on">
-									Last updated on <FormattedDate date={updatedDate} />
+									{isZh ? '最后更新于 ' : 'Last updated on '}
+									<FormattedDate date={updatedDate} lang={lang} />
 								</div>
 							)}
 						</div>
 						<h1>{title}</h1>
 						{translations.length > 1 && (
-							<nav class="article-languages" aria-label={lang.startsWith('zh') ? '文章语言' : 'Article language'}>
+							<nav class="article-languages" aria-label={isZh ? '文章语言' : 'Article language'}>
 								{translations.map((translation) => (
 									<a
 										href={translation.href}

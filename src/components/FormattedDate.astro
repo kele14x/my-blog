@@ -1,13 +1,14 @@
 ---
 interface Props {
 	date: Date;
+	lang?: string;
 }
 
-const { date } = Astro.props;
+const { date, lang = 'en' } = Astro.props;
 ---
 
 <time datetime={date.toISOString()}>
-	{date.toLocaleDateString('en-us', {
+	{date.toLocaleDateString(lang.startsWith('zh') ? 'zh-CN' : 'en-US', {
 		timeZone: 'UTC',
 		year: 'numeric',
 		month: 'short',

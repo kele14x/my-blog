@@ -59,7 +59,7 @@ $$
 + $m$ 是域的**次数**
 + $q = p^m$ 是域的**阶**
 
-![从素数土壤中生长出的数的茎秆示意图](/images/field-and-finite-field/number-stalks-prime-soil-diagram.png)
+<img src="/images/field-and-finite-field/number-stalks-prime-soil-diagram.png" alt="从素数土壤中生长出的数的茎秆示意图" width="602" height="524" loading="lazy" decoding="async" />
 
 在继续之前，先简单说明一下 **符号（symbol）** 这个词。在编码中，数据被看作一个符号序列，而符号就是取自某个固定取值集合的一个值。比特是只有 0 和 1 两种取值的符号，字节则是有 256 种取值的符号。编码基于符号来计算校验，译码时也按符号纠正错误。有限域恰好提供了这样一个取值集合：域中的每个元素就是一个符号。$GF(2)$ 对应单比特符号，$GF(2^8)$ 对应字节符号。
 

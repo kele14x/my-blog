@@ -59,7 +59,7 @@ Galois proved that finite fields exist only when their order is a prime power, t
 + $m$ is the **degree** of the field
 + $q = p^m$ is the **order** of the field
 
-![Diagram of number stalks growing from prime soil](/images/field-and-finite-field/number-stalks-prime-soil-diagram.png)
+<img src="/images/field-and-finite-field/number-stalks-prime-soil-diagram.png" alt="Diagram of number stalks growing from prime soil" width="602" height="524" loading="lazy" decoding="async" />
 
 Before going further, a quick note on the word **symbol**. In coding, data is handled as a sequence of symbols, and a symbol is one value taken from a fixed set of values. A bit is a symbol with only two possible values, 0 and 1; a byte is a symbol with 256. A code computes its parity over symbols and corrects errors symbol by symbol. A finite field provides exactly such a set of values: each element of the field is one symbol. $GF(2)$ gives one-bit symbols, and $GF(2^8)$ gives byte-sized symbols.
 

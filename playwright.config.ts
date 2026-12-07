@@ -22,7 +22,7 @@ export default defineConfig({
 		command: `npm run build && npm run preview -- --host ${HOST} --port ${PORT}`,
 		env: { TZ: 'America/Los_Angeles' }, // Catch UTC dates rendered as the previous day.
 		url: `http://${HOST}:${PORT}/`,
-		reuseExistingServer: true,
+		reuseExistingServer: false,
 		timeout: 120_000,
 	},
 	projects: [

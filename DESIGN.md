@@ -84,7 +84,7 @@
   - 标题层级：`h2` 下方加一条 2.2em 宽、4px 高的强调色短横；章节编号用等宽 + 强调色。
   - 引用块：2px 描边、左侧 6px 强调边、`--paper-2` 底。
   - 表格：单元格 2px 描边，表头 `--paper-2` 底。
-  - 代码块：`--paper-3` 底 + 描边 + 硬阴影；行号与现有实现一致。Shiki 换成更平的配色（自定义黄昏主题，或 `one-light` / `nord`），`defaultColor: false` 与 `--shiki-light` / `--shiki-dark` 的变量机制保持不变。
+  - 代码块：2px 描边 + 硬阴影，底色沿用 Shiki 主题（已换成 `one-light` / `one-dark-pro`）；行号与现有实现一致，`defaultColor: false` 与 `--shiki-light` / `--shiki-dark` 的变量机制保持不变。
   - 公式（KaTeX）：加与代码块同款的外框；正文内公式不动。
   - 交互演示（`CoinsGame`、`Hamming84Demo`）：按钮与硬币改为平涂 + 描边 + 硬阴影，替换现有 `--game-*` / `--coin-*` 变量即可。
 - **页脚**：`--paper-2` 底 + 2px 上边框。
@@ -104,7 +104,7 @@
 - 正文 / 背景对比度 ≥ 4.5:1，大字号 ≥ 3:1；hero 文案放在卡片里而不是直接压在渐变上。
 - 颗粒层不拦截指针事件，不影响文本选择与复制。
 - 不新增字体文件，继续用系统字体栈；不新增 JS 依赖。
-- 图片沿用现有优化方式；hero 插画建议控制在 200KB 以内（当前 PNG 约 4MB，需先压成 WebP/JPEG）。
+- 图片沿用现有优化方式；hero 插画控制在 200KB 以内（已压成 `public/iced-cola-lofi.webp`，约 88KB）。
 
 ## 7. 需要同步修改的位置
 
@@ -115,9 +115,10 @@
 | `src/components/Header.astro` | 边框、导航下划线、图标描边 |
 | `src/components/Footer.astro` | 底色与上边框 |
 | `src/pages/index.astro` | hero 结构、卡片化文案、插画 |
-| `src/layouts/BlogPost.astro` | 文章页外框（标题区、目录） |
+| `src/layouts/BlogPost.astro` | 文章页外框（标题区；实际未改动，标题区保持原样） |
+| `src/components/TableOfContents.astro` | 目录分隔线（1px 灰线 → 2px 墨线） |
 | `src/components/CoinsGame.astro`、`Hamming84Demo.astro` | `--game-*` / `--coin-*` 变量 |
-| 新增 `src/components/LofiBackdrop.astro` | 颗粒层 + 暗角层 + 圆盘 |
+| 新增 `src/components/LofiBackdrop.astro` | 颗粒层 + 暗角层（圆盘在首页 hero 里，由 `index.astro` 负责） |
 
 **坑**：`global.css` 里的暗色值有**两份**（`:root[data-theme='dark']` 与 `@media (prefers-color-scheme: dark)` 下的 `:root:not([data-theme='light'])`），`BaseHead.astro` 里也有一份早期背景色。三处必须一起改，否则在"跟随系统"和"手动切换"两种路径下会出现不一致。`--font-body` 的 `data-font` 机制不动。
 
@@ -127,7 +128,7 @@
 - **阶段 2**：首页 hero（渐变、圆盘、桌面、文案卡片、插画）+ 页头页脚。
 - **阶段 3**：颗粒层、暗角层、首页颗粒动画 + 无障碍约束。
 - **阶段 4**：文章页外框、Shiki 配色、表格与公式外框。
-- **阶段 5**：交互演示组件重绘、hero 插画压缩。
+- **阶段 5**：交互演示组件重绘。
 
 每个阶段结束后跑一次验收（见第 9 节），确认没问题再进下一阶段。
 

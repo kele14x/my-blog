@@ -237,7 +237,7 @@ test.describe('navbar divider', () => {
 				await expectTheme(page, theme);
 				await expect(header).toHaveCSS('box-shadow', 'none');
 				await expect(header).toHaveCSS('border-bottom',
-					theme === 'dark' ? '2px solid rgb(91, 72, 112)' : '2px solid rgb(43, 22, 38)');
+					theme === 'dark' ? '2px solid rgb(127, 106, 156)' : '2px solid rgb(43, 22, 38)');
 			}
 		});
 	}
@@ -251,7 +251,7 @@ test.describe('navbar divider', () => {
 				await page.goto('/');
 				await expect(page.locator('header')).toHaveCSS('box-shadow', 'none');
 				await expect(page.locator('header')).toHaveCSS('border-bottom',
-					system === 'dark' ? '2px solid rgb(91, 72, 112)' : '2px solid rgb(43, 22, 38)');
+					system === 'dark' ? '2px solid rgb(127, 106, 156)' : '2px solid rgb(43, 22, 38)');
 				const toggle = page.locator(TOGGLE);
 				await expect(toggle.locator(system === 'dark' ? '.icon-light' : '.icon-dark')).toBeVisible();
 				await expect(toggle.locator(system === 'dark' ? '.icon-dark' : '.icon-light')).toBeHidden();

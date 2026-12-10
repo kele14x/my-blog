@@ -101,8 +101,8 @@ test('the blog index uses a page heading and highlights post titles and dates on
 	const post = posts.first();
 	const title = post.getByRole('heading', { level: 2 });
 	await title.hover();
-	await expect(title).toHaveCSS('color', 'rgb(35, 55, 255)');
-	await expect(post.locator('time')).toHaveCSS('color', 'rgb(35, 55, 255)');
+	await expect(title).toHaveCSS('color', 'rgb(125, 54, 26)');
+	await expect(post.locator('time')).toHaveCSS('color', 'rgb(125, 54, 26)');
 });
 
 test('the blog index displays publication dates in UTC', async ({ page }) => {

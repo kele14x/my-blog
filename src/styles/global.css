@@ -15,16 +15,20 @@
 	--font-serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Times New Roman',
 		'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
 	--font-body: var(--font-sans);
-	--accent: #2337ff;
-	--accent-dark: #000d8a;
-	--black: 15, 18, 25;
-	--gray: 96, 115, 159;
-	--gray-light: 229, 233, 240;
-	--gray-dark: 34, 41, 57;
-	--surface: #fff;
-	--box-shadow:
-		0 2px 6px rgba(var(--gray), 25%), 0 8px 24px rgba(var(--gray), 33%),
-		0 16px 32px rgba(var(--gray), 33%);
+	/* lofi palette: warm paper, ink text, cola-amber accent (see DESIGN.md). */
+	--accent: #7d361a;
+	--accent-dark: #5e2611;
+	--black: 43, 22, 38;
+	--gray: 111, 77, 88;
+	--gray-light: 230, 205, 182;
+	--gray-dark: 58, 34, 51;
+	--surface: #f6e3cd;
+	/* Ink outline plus an unblurred offset shadow: the "cel" look. */
+	--line: #2b1626;
+	--shadow: #2b1626;
+	--radius: 8px;
+	--shadow-hard: 4px 4px 0 2px var(--shadow);
+	--box-shadow: 0 0 0 2px var(--line), var(--shadow-hard);
 	/* Coins game palette (light). Dark values below. */
 	--game-bg: #f8faff;
 	--game-btn-border: #aeb8cc;
@@ -45,16 +49,15 @@
    The media query also covers pages without a saved choice or JavaScript.
    Keep the two dark blocks below in sync. */
 :root[data-theme='dark'] {
-	--accent: #8b9aff;
-	--accent-dark: #b3bdff;
-	--black: 235, 238, 245;
-	--gray: 148, 160, 185;
-	--gray-light: 52, 60, 78;
-	--gray-dark: 205, 212, 224;
-	--surface: #1c1f27;
-	--box-shadow:
-		0 2px 6px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 45%),
-		0 16px 32px rgb(0 0 0 / 45%);
+	--accent: #f0a58c;
+	--accent-dark: #f6c4b0;
+	--black: 243, 227, 211;
+	--gray: 220, 196, 192;
+	--gray-light: 91, 72, 112;
+	--gray-dark: 230, 214, 200;
+	--surface: #352a47;
+	--line: #5b4870;
+	--shadow: #140f1d;
 	--game-bg: #1a1e28;
 	--game-btn-border: #4a5570;
 	--game-btn-bg: #242a38;
@@ -71,16 +74,15 @@
 }
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']) {
-		--accent: #8b9aff;
-		--accent-dark: #b3bdff;
-		--black: 235, 238, 245;
-		--gray: 148, 160, 185;
-		--gray-light: 52, 60, 78;
-		--gray-dark: 205, 212, 224;
-		--surface: #1c1f27;
-		--box-shadow:
-			0 2px 6px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 45%),
-			0 16px 32px rgb(0 0 0 / 45%);
+		--accent: #f0a58c;
+		--accent-dark: #f6c4b0;
+		--black: 243, 227, 211;
+		--gray: 220, 196, 192;
+		--gray-light: 91, 72, 112;
+		--gray-dark: 230, 214, 200;
+		--surface: #352a47;
+		--line: #5b4870;
+		--shadow: #140f1d;
 		--game-bg: #1a1e28;
 		--game-btn-border: #4a5570;
 		--game-btn-bg: #242a38;
@@ -219,7 +221,8 @@ pre.astro-code span {
 	background-color: var(--shiki-light-bg);
 }
 pre.astro-code {
-	border: 1px solid rgb(var(--gray-light));
+	border: 2px solid var(--line);
+	box-shadow: var(--shadow-hard);
 }
 /* Line numbers injected by the transformer in astro.config.mjs. The gutter
    color overrides the Shiki palette rule above (higher specificity). */
@@ -254,8 +257,11 @@ pre > code {
 	all: unset;
 }
 blockquote {
-	border-left: 4px solid var(--accent);
-	padding: 0 0 0 20px;
+	border: 2px solid var(--line);
+	border-left: 6px solid var(--accent);
+	border-radius: var(--radius);
+	background: var(--surface);
+	padding: 0.8rem 1rem;
 	margin: 0;
 	font-size: 1em;
 }

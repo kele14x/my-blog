@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 const TOGGLE = '#theme-toggle';
-const LIGHT_BG = 'rgb(255, 255, 255)';
-const DARK_BG = 'rgb(20, 22, 28)';
+const LIGHT_BG = 'rgb(251, 240, 226)';
+const DARK_BG = 'rgb(42, 32, 56)';
 
 /** background-color of <body> resolved by the browser. */
 async function bodyBackground(page: import('@playwright/test').Page) {
@@ -234,7 +234,7 @@ test.describe('navbar divider', () => {
 				await expectTheme(page, theme);
 				await expect(header).toHaveCSS('box-shadow', 'none');
 				await expect(header).toHaveCSS('border-bottom',
-					theme === 'dark' ? '1px solid rgb(52, 60, 78)' : '1px solid rgb(229, 233, 240)');
+					theme === 'dark' ? '1px solid rgb(91, 72, 112)' : '1px solid rgb(230, 205, 182)');
 			}
 		});
 	}
@@ -248,7 +248,7 @@ test.describe('navbar divider', () => {
 				await page.goto('/');
 				await expect(page.locator('header')).toHaveCSS('box-shadow', 'none');
 				await expect(page.locator('header')).toHaveCSS('border-bottom',
-					system === 'dark' ? '1px solid rgb(52, 60, 78)' : '1px solid rgb(229, 233, 240)');
+					system === 'dark' ? '1px solid rgb(91, 72, 112)' : '1px solid rgb(230, 205, 182)');
 				const toggle = page.locator(TOGGLE);
 				await expect(toggle.locator(system === 'dark' ? '.icon-light' : '.icon-dark')).toBeVisible();
 				await expect(toggle.locator(system === 'dark' ? '.icon-dark' : '.icon-light')).toBeHidden();
@@ -278,7 +278,7 @@ test('dark theme keeps article text readable', async ({ page }) => {
 	await page.emulateMedia({ colorScheme: 'dark' });
 	await page.goto('/blog/8b10b-encoding-en/');
 	const heading = page.locator('.prose h1');
-	await expect(heading).toHaveCSS('color', 'rgb(235, 238, 245)');
+	await expect(heading).toHaveCSS('color', 'rgb(243, 227, 211)');
 	// Code blocks keep their dark Shiki background on both themes.
 	const pre = page.locator('pre.astro-code').first();
 	await expect(pre).toHaveCSS('background-color', 'rgb(36, 41, 46)');
@@ -291,8 +291,8 @@ test('section numbers stay dimmer than the heading text in both themes', async (
 	const number = section.locator('.heading-number');
 	await expect(number).toHaveText('1 ');
 	for (const [theme, headingColor, numberColor] of [
-		['light', 'rgb(15, 18, 25)', 'rgb(96, 115, 159)'],
-		['dark', 'rgb(235, 238, 245)', 'rgb(148, 160, 185)'],
+		['light', 'rgb(43, 22, 38)', 'rgb(111, 77, 88)'],
+		['dark', 'rgb(243, 227, 211)', 'rgb(220, 196, 192)'],
 	] as const) {
 		if (theme === 'dark') await page.locator(TOGGLE).click();
 		await expectTheme(page, theme);

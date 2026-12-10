@@ -29,6 +29,14 @@
 	--radius: 8px;
 	--shadow-hard: 4px 4px 0 2px var(--shadow);
 	--box-shadow: 0 0 0 2px var(--line), var(--shadow-hard);
+	/* Home hero: dusk gradient, sun disc and flat table block. */
+	--paper-3: #fff8ee;
+	--sun: #fbdcae;
+	--table: #9d5f58;
+	--sky-1: #46375f;
+	--sky-2: #9a6285;
+	--sky-3: #e79679;
+	--sky-4: #f7c99c;
 	/* Coins game palette (light). Dark values below. */
 	--game-bg: #f8faff;
 	--game-btn-border: #aeb8cc;
@@ -58,6 +66,8 @@
 	--surface: #352a47;
 	--line: #5b4870;
 	--shadow: #140f1d;
+	--paper-3: #221a2e;
+	--sun: #e9e2f2;
 	--game-bg: #1a1e28;
 	--game-btn-border: #4a5570;
 	--game-btn-bg: #242a38;
@@ -83,6 +93,8 @@
 		--surface: #352a47;
 		--line: #5b4870;
 		--shadow: #140f1d;
+		--paper-3: #221a2e;
+		--sun: #e9e2f2;
 		--game-bg: #1a1e28;
 		--game-btn-border: #4a5570;
 		--game-btn-bg: #242a38;

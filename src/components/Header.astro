@@ -119,8 +119,8 @@ import HeaderLink from './HeaderLink.astro';
 	header {
 		margin: 0;
 		padding: 0 1em;
-		background: var(--surface);
-		border-bottom: 1px solid rgb(var(--gray-light));
+		background: var(--page-bg);
+		border-bottom: 2px solid var(--line);
 	}
 	h2 {
 		margin: 0;
@@ -137,7 +137,8 @@ import HeaderLink from './HeaderLink.astro';
 	}
 	.site-brand img {
 		flex: none;
-		border-radius: 5px;
+		border: 2px solid var(--line);
+		border-radius: 6px;
 	}
 	nav {
 		display: flex;
@@ -147,7 +148,7 @@ import HeaderLink from './HeaderLink.astro';
 	nav a {
 		padding: 1em 0.5em;
 		color: rgb(var(--black));
-		border-bottom: 4px solid transparent;
+		border-bottom: 3px solid transparent;
 		text-decoration: none;
 	}
 	nav a.active {

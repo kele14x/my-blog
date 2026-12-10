@@ -15,8 +15,23 @@ const title = 'Home';
 	</head>
 	<body>
 		<Header />
+		<!-- Full-bleed banner: dusk gradient, sun disc and a flat table block.
+		     Kept outside <main> so the article column stays 720px wide. -->
+		<section class="hero" aria-label="Introduction">
+			<span class="hero-sun" aria-hidden="true"></span>
+			<span class="hero-table" aria-hidden="true"></span>
+			<div class="hero-inner">
+				<div class="hero-copy">
+					<p class="hero-lead">{SITE_DESCRIPTION}</p>
+					<div class="hero-actions">
+						<a class="btn primary" href="/blog">Read the blog</a>
+						<a class="btn" href="/projects">Projects</a>
+					</div>
+				</div>
+				<img class="hero-art" src="/iced-cola-lofi.webp" width="680" height="850" alt="" />
+			</div>
+		</section>
 		<main>
-			<p>{SITE_DESCRIPTION}</p>
 			<section aria-labelledby="home-projects">
 				<h2 id="home-projects">Projects</h2>
 				<ProjectList />
@@ -31,3 +46,132 @@ const title = 'Home';
 		<Footer />
 	</body>
 </html>
+
+<style>
+	.hero {
+		position: relative;
+		overflow: hidden;
+		background: linear-gradient(
+			to top,
+			var(--sky-4) 0%,
+			var(--sky-3) 30%,
+			var(--sky-2) 62%,
+			var(--sky-1) 100%
+		);
+		border-bottom: 2px solid var(--line);
+	}
+	.hero-sun {
+		position: absolute;
+		right: 6%;
+		top: 12%;
+		width: 300px;
+		height: 300px;
+		border-radius: 50%;
+		background: var(--sun);
+		border: 2px solid var(--line);
+	}
+	.hero-table {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 22%;
+		background: var(--table);
+		border-top: 2px solid var(--line);
+	}
+	.hero-inner {
+		position: relative;
+		z-index: 1;
+		max-width: 1040px;
+		margin: 0 auto;
+		padding: 3rem 1rem 0;
+		display: grid;
+		grid-template-columns: 1.1fr 0.9fr;
+		gap: 2rem;
+		align-items: end;
+	}
+	/* The copy sits on a card so it stays readable over the gradient in both themes. */
+	.hero-copy {
+		margin-bottom: 3.5rem;
+		padding: 1.6rem 1.8rem;
+		background: var(--paper-3);
+		border: 2px solid var(--line);
+		border-radius: var(--radius);
+		box-shadow: var(--shadow-hard);
+	}
+	.hero-lead {
+		margin: 0 0 1.25rem;
+		font-size: 1.15rem;
+		color: rgb(var(--black));
+	}
+	.hero-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+	}
+	.btn {
+		display: inline-block;
+		padding: 0.55em 1.2em;
+		border: 2px solid var(--line);
+		border-radius: var(--radius);
+		background: var(--paper-3);
+		color: rgb(var(--black));
+		font-weight: 600;
+		text-decoration: none;
+		box-shadow: var(--shadow-hard);
+		transition:
+			transform 0.08s,
+			box-shadow 0.08s;
+	}
+	.btn:hover {
+		transform: translate(-1px, -1px);
+		box-shadow: 5px 5px 0 2px var(--shadow);
+		color: rgb(var(--black));
+	}
+	.btn:active {
+		transform: translate(3px, 3px);
+		box-shadow: 1px 1px 0 2px var(--shadow);
+	}
+	.btn.primary {
+		background: var(--accent);
+		color: var(--paper-3);
+	}
+	.btn.primary:hover {
+		color: var(--paper-3);
+	}
+	.hero-art {
+		display: block;
+		justify-self: center;
+		width: min(340px, 100%);
+		height: auto;
+		margin-bottom: 2.2rem;
+		border: 2px solid var(--line);
+		border-radius: var(--radius);
+		box-shadow: var(--shadow-hard);
+	}
+	@media (max-width: 780px) {
+		.hero-inner {
+			grid-template-columns: 1fr;
+			padding-top: 3rem;
+		}
+		/* Keep the disc beside the illustration instead of behind the copy card. */
+		.hero-sun {
+			width: 170px;
+			height: 170px;
+			right: -40px;
+			top: auto;
+			bottom: 24%;
+		}
+		.hero-copy {
+			margin-bottom: 2rem;
+		}
+		.hero-art {
+			margin-bottom: 1.6rem;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.btn {
+			transition: none;
+		}
+	}
+</style>

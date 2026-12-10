@@ -37,20 +37,20 @@
 	--sky-2: #9a6285;
 	--sky-3: #e79679;
 	--sky-4: #f7c99c;
-	/* Coins game palette (light). Dark values below. */
-	--game-bg: #f8faff;
-	--game-btn-border: #aeb8cc;
-	--game-btn-bg: #fff;
-	--game-help: #526079;
-	--coin-border: #ae852a;
-	--coin-bg: #f9edc7;
-	--coin-text: #59400f;
-	--coin-removed-border: #b7c1d2;
-	--coin-removed-text: #68748a;
-	--game-error: #a32121;
-	--game-disabled-border: #c8d0df;
-	--game-disabled-bg: #e9edf5;
-	--game-disabled-text: #69758b;
+	/* Coins game palette (light): flat lofi fills, ink outlines. Dark below. */
+	--game-bg: #fff8ee;
+	--game-btn-border: #2b1626;
+	--game-btn-bg: #f6e3cd;
+	--game-help: #6f4d58;
+	--coin-border: #7d361a;
+	--coin-bg: #fbdcae;
+	--coin-text: #2b1626;
+	--coin-removed-border: #b9a79d;
+	--coin-removed-text: #8a6f73;
+	--game-error: #b03a2e;
+	--game-disabled-border: #d6c3b2;
+	--game-disabled-bg: #efe0cf;
+	--game-disabled-text: #8a6f73;
 }
 
 /* Dark palette. BaseHead provides the canvas color and color scheme early.
@@ -68,19 +68,19 @@
 	--shadow: #140f1d;
 	--paper-3: #221a2e;
 	--sun: #e9e2f2;
-	--game-bg: #1a1e28;
-	--game-btn-border: #4a5570;
-	--game-btn-bg: #242a38;
-	--game-help: #a3adc2;
-	--coin-border: #c9a04a;
-	--coin-bg: #453a1b;
-	--coin-text: #f0d488;
-	--coin-removed-border: #4a5570;
-	--coin-removed-text: #8b96ad;
-	--game-error: #ff8a8a;
-	--game-disabled-border: #3a4256;
-	--game-disabled-bg: #232837;
-	--game-disabled-text: #7d879c;
+	--game-bg: #221a2e;
+	--game-btn-border: #5b4870;
+	--game-btn-bg: #352a47;
+	--game-help: #dcc4c0;
+	--coin-border: #f0a58c;
+	--coin-bg: #4a3320;
+	--coin-text: #fbdcae;
+	--coin-removed-border: #5b4870;
+	--coin-removed-text: #a08a93;
+	--game-error: #ff9d8f;
+	--game-disabled-border: #4a3d5c;
+	--game-disabled-bg: #2c2338;
+	--game-disabled-text: #9c8aa0;
 }
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']) {
@@ -95,19 +95,19 @@
 		--shadow: #140f1d;
 		--paper-3: #221a2e;
 		--sun: #e9e2f2;
-		--game-bg: #1a1e28;
-		--game-btn-border: #4a5570;
-		--game-btn-bg: #242a38;
-		--game-help: #a3adc2;
-		--coin-border: #c9a04a;
-		--coin-bg: #453a1b;
-		--coin-text: #f0d488;
-		--coin-removed-border: #4a5570;
-		--coin-removed-text: #8b96ad;
-		--game-error: #ff8a8a;
-		--game-disabled-border: #3a4256;
-		--game-disabled-bg: #232837;
-		--game-disabled-text: #7d879c;
+		--game-bg: #221a2e;
+		--game-btn-border: #5b4870;
+		--game-btn-bg: #352a47;
+		--game-help: #dcc4c0;
+		--coin-border: #f0a58c;
+		--coin-bg: #4a3320;
+		--coin-text: #fbdcae;
+		--coin-removed-border: #5b4870;
+		--coin-removed-text: #a08a93;
+		--game-error: #ff9d8f;
+		--game-disabled-border: #4a3d5c;
+		--game-disabled-bg: #2c2338;
+		--game-disabled-text: #9c8aa0;
 	}
 }
 :root[data-font='serif'] {

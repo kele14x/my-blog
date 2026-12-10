@@ -251,9 +251,9 @@ const messages = getCoinsGameMessages(locale);
 		display: block;
 		margin: 1rem 0;
 		padding: 1.25rem;
-		border: 1px solid rgb(var(--gray-light));
 		border-radius: 12px;
 		background: var(--game-bg);
+		box-shadow: var(--box-shadow);
 	}
 	.game p {
 		margin: 0;
@@ -294,11 +294,23 @@ const messages = getCoinsGameMessages(locale);
 	button:enabled:active {
 		transform: translateY(1px);
 		filter: brightness(0.9);
-		box-shadow: inset 0 2px 3px rgb(0 0 0 / 18%);
+		box-shadow:
+			0 0 0 1px var(--line),
+			1px 1px 0 1px var(--shadow);
 		transition: none;
 	}
 	button:not(:disabled) {
 		cursor: pointer;
+	}
+	/* Cel look: ink outline plus an unblurred offset shadow. Both are drawn with
+	   box-shadow so the button and coin sizes stay exactly as the layout expects. */
+	button:enabled {
+		box-shadow:
+			0 0 0 1px var(--line),
+			2px 2px 0 1px var(--shadow);
+	}
+	.coin:enabled {
+		box-shadow: 2px 2px 0 var(--shadow);
 	}
 	button:focus-visible, .board-scroll:focus-visible, .move-log:focus-visible, summary:focus-visible {
 		outline: 3px solid var(--accent);

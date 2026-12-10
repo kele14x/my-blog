@@ -3,6 +3,9 @@ import { expect, test } from '@playwright/test';
 const TOGGLE = '#theme-toggle';
 const LIGHT_BG = 'rgb(251, 240, 226)';
 const DARK_BG = 'rgb(42, 32, 56)';
+/* Footer sits on the card surface (--surface), not on the page canvas. */
+const LIGHT_SURFACE = 'rgb(246, 227, 205)';
+const DARK_SURFACE = 'rgb(53, 42, 71)';
 
 /** background-color of <body> resolved by the browser. */
 async function bodyBackground(page: import('@playwright/test').Page) {
@@ -234,7 +237,7 @@ test.describe('navbar divider', () => {
 				await expectTheme(page, theme);
 				await expect(header).toHaveCSS('box-shadow', 'none');
 				await expect(header).toHaveCSS('border-bottom',
-					theme === 'dark' ? '1px solid rgb(91, 72, 112)' : '1px solid rgb(230, 205, 182)');
+					theme === 'dark' ? '2px solid rgb(91, 72, 112)' : '2px solid rgb(43, 22, 38)');
 			}
 		});
 	}
@@ -248,7 +251,7 @@ test.describe('navbar divider', () => {
 				await page.goto('/');
 				await expect(page.locator('header')).toHaveCSS('box-shadow', 'none');
 				await expect(page.locator('header')).toHaveCSS('border-bottom',
-					system === 'dark' ? '1px solid rgb(91, 72, 112)' : '1px solid rgb(230, 205, 182)');
+					system === 'dark' ? '2px solid rgb(91, 72, 112)' : '2px solid rgb(43, 22, 38)');
 				const toggle = page.locator(TOGGLE);
 				await expect(toggle.locator(system === 'dark' ? '.icon-light' : '.icon-dark')).toBeVisible();
 				await expect(toggle.locator(system === 'dark' ? '.icon-dark' : '.icon-light')).toBeHidden();
@@ -263,11 +266,15 @@ test.describe('solid page backgrounds', () => {
 			await page.emulateMedia({ colorScheme: 'dark' });
 			await page.goto(path);
 
-			for (const [index, background] of [DARK_BG, LIGHT_BG, DARK_BG].entries()) {
+			for (const [index, theme] of (['dark', 'light', 'dark'] as const).entries()) {
 				if (index > 0) await page.locator(TOGGLE).click();
-				for (const selector of ['body', 'footer']) {
+				const expected = {
+					body: theme === 'dark' ? DARK_BG : LIGHT_BG,
+					footer: theme === 'dark' ? DARK_SURFACE : LIGHT_SURFACE,
+				};
+				for (const selector of ['body', 'footer'] as const) {
 					await expect(page.locator(selector)).toHaveCSS('background-image', 'none');
-					await expect(page.locator(selector)).toHaveCSS('background-color', background);
+					await expect(page.locator(selector)).toHaveCSS('background-color', expected[selector]);
 				}
 			}
 		});

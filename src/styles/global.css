@@ -188,16 +188,34 @@ p {
 .prose > :is(h1, h2, h3, h4, h5, h6) {
 	margin-top: 2.5rem;
 }
-/* Section numbers (1, 1.2, 1.2.3) lead every post heading. Keep them quieter
-   than the heading text so the title stays the thing you read. */
+/* Section numbers (1, 1.2, 1.2.3) lead every post heading: accent-colored and
+   monospaced so they read as a label, while the heading text stays the thing
+   you read. */
 .prose .heading-number {
-	color: rgb(var(--gray));
+	color: var(--accent);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 0.85em;
 }
+/* A short accent bar under every section heading. */
+.prose h2::after {
+	content: '';
+	display: block;
+	width: 2.2em;
+	height: 4px;
+	margin-top: 0.35rem;
+	border-radius: 2px;
+	background: var(--accent);
+}
+/* Display math gets the same frame as a code block. */
 .prose .katex-display {
 	overflow-x: auto;
 	overflow-y: hidden;
 	margin: 0 0 1rem 0;
-	padding: 0.25em 0;
+	padding: 1rem;
+	border: 2px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--paper-3);
+	box-shadow: var(--shadow-hard);
 }
 textarea {
 	width: 100%;
@@ -208,6 +226,16 @@ input {
 }
 table {
 	width: 100%;
+	border-collapse: collapse;
+}
+th,
+td {
+	border: 2px solid var(--line);
+	padding: 0.45em 0.7em;
+	text-align: left;
+}
+th {
+	background: var(--surface);
 }
 img {
 	max-width: 100%;
@@ -223,7 +251,7 @@ code {
 	border-radius: 4px;
 	font-size: 0.9em;
 }
-/* Shiki emits github-light/github-dark palettes as --shiki-light/--shiki-dark
+/* Shiki emits one-light/one-dark-pro palettes as --shiki-light/--shiki-dark
    CSS variables (defaultColor: false in astro.config.mjs). Pick the palette
    with the same data-theme + media-query pattern as the site colors above.
    Keep the two dark blocks below in sync. */
@@ -279,12 +307,70 @@ blockquote {
 }
 hr {
 	border: none;
-	border-top: 1px solid rgb(var(--gray-light));
+	border-top: 2px solid var(--line);
 }
 @media (max-width: 720px) {
 	main {
 		padding: 1em;
 	}
+}
+
+/* lofi finishing layers (LofiBackdrop.astro): film grain and vignette.
+   Fixed and non-interactive, and below code blocks and math so those stay
+   crisp. Do not move this to a filter on <body>: that would create a
+   stacking context and break the sticky table of contents. */
+.lofi-grain,
+.lofi-vignette {
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+	pointer-events: none;
+}
+.lofi-grain {
+	opacity: 0.09;
+	mix-blend-mode: overlay;
+	background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 1.4 -0.2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+	background-size: 240px 240px;
+}
+.lofi-vignette {
+	background: radial-gradient(
+		ellipse at 50% 50%,
+		rgba(30, 15, 35, 0) 55%,
+		rgba(30, 15, 35, 0.22) 100%
+	);
+}
+/* Only the home page animates the grain; article pages keep it static so
+   long reading stays comfortable. */
+body.home .lofi-grain {
+	animation: lofi-grain 0.6s steps(1) infinite;
+}
+@keyframes lofi-grain {
+	0% {
+		transform: translate(0, 0);
+	}
+	25% {
+		transform: translate(-31px, 17px);
+	}
+	50% {
+		transform: translate(13px, -29px);
+	}
+	75% {
+		transform: translate(-9px, -23px);
+	}
+	100% {
+		transform: translate(0, 0);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	body.home .lofi-grain {
+		animation: none;
+	}
+}
+/* Code blocks and display math paint above the grain layer. */
+pre,
+.katex-display {
+	position: relative;
+	z-index: 20;
 }
 
 .sr-only {

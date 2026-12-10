@@ -13,7 +13,7 @@ const title = 'Home';
 	<head>
 		<BaseHead title={title} description={SITE_DESCRIPTION} />
 	</head>
-	<body class="home">
+	<body>
 		<Header />
 		<!-- Full-bleed banner: dusk gradient, sun disc and a flat table block.
 		     Kept outside <main> so the article column stays 720px wide. -->
@@ -28,7 +28,10 @@ const title = 'Home';
 						<a class="btn" href="/projects">Projects</a>
 					</div>
 				</div>
-				<img class="hero-art" src="/iced-cola-lofi.webp" width="680" height="850" alt="" />
+				<div class="hero-art">
+					<span class="hero-art-shadow" aria-hidden="true"></span>
+					<img src="/iced-cola-lofi.webp" width="512" height="850" alt="" />
+				</div>
 			</div>
 		</section>
 		<main>
@@ -139,15 +142,31 @@ const title = 'Home';
 	.btn.primary:hover {
 		color: var(--paper-3);
 	}
+	/* The cup stands on the flat table block: no frame, only a flat contact
+	   shadow, so the CSS gradient and disc stay the only backdrop. */
 	.hero-art {
-		display: block;
+		position: relative;
 		justify-self: center;
-		width: min(340px, 100%);
+		width: min(300px, 100%);
+		margin-bottom: 3rem;
+	}
+	.hero-art img {
+		position: relative;
+		z-index: 1;
+		display: block;
+		width: 100%;
 		height: auto;
-		margin-bottom: 2.2rem;
-		border: 2px solid var(--line);
-		border-radius: var(--radius);
-		box-shadow: var(--shadow-hard);
+	}
+	.hero-art-shadow {
+		position: absolute;
+		left: 50%;
+		bottom: 1%;
+		width: 116%;
+		height: 8%;
+		transform: translateX(-50%);
+		border-radius: 50%;
+		background: #77434a;
+		opacity: 0.6;
 	}
 	@media (max-width: 780px) {
 		.hero-inner {
@@ -156,16 +175,17 @@ const title = 'Home';
 		}
 		/* Keep the disc beside the illustration instead of behind the copy card. */
 		.hero-sun {
-			width: 170px;
-			height: 170px;
-			right: -40px;
+			width: 150px;
+			height: 150px;
+			right: 5%;
 			top: auto;
-			bottom: 24%;
+			bottom: 26%;
 		}
 		.hero-copy {
 			margin-bottom: 2rem;
 		}
 		.hero-art {
+			width: min(220px, 62%);
 			margin-bottom: 1.6rem;
 		}
 	}

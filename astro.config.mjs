@@ -20,8 +20,8 @@ export default defineConfig({
 		}),
 		shikiConfig: {
 			themes: {
-				light: 'github-light',
-				dark: 'github-dark',
+				light: 'one-light',
+				dark: 'one-dark-pro',
 			},
 			// Emit only --shiki-light/--shiki-dark CSS variables (no inline
 			// colors); global.css picks the palette from data-theme.

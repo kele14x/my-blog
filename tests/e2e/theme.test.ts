@@ -288,7 +288,7 @@ test('dark theme keeps article text readable', async ({ page }) => {
 	await expect(heading).toHaveCSS('color', 'rgb(243, 227, 211)');
 	// Code blocks keep their dark Shiki background on both themes.
 	const pre = page.locator('pre.astro-code').first();
-	await expect(pre).toHaveCSS('background-color', 'rgb(36, 41, 46)');
+	await expect(pre).toHaveCSS('background-color', 'rgb(40, 44, 52)');
 });
 
 test('section numbers stay dimmer than the heading text in both themes', async ({ page }) => {
@@ -298,8 +298,8 @@ test('section numbers stay dimmer than the heading text in both themes', async (
 	const number = section.locator('.heading-number');
 	await expect(number).toHaveText('1 ');
 	for (const [theme, headingColor, numberColor] of [
-		['light', 'rgb(43, 22, 38)', 'rgb(111, 77, 88)'],
-		['dark', 'rgb(243, 227, 211)', 'rgb(220, 196, 192)'],
+		['light', 'rgb(43, 22, 38)', 'rgb(125, 54, 26)'],
+		['dark', 'rgb(243, 227, 211)', 'rgb(240, 165, 140)'],
 	] as const) {
 		if (theme === 'dark') await page.locator(TOGGLE).click();
 		await expectTheme(page, theme);

@@ -175,11 +175,6 @@ test('posts are shared as articles with the default image', async ({ page, reque
 	await expect(meta('og:image:height')).toHaveAttribute('content', '630');
 	await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
 	await expect(await request.get(new URL(image!).pathname)).toBeOK();
-
-	await page.goto('/about/');
-	await expect(meta('og:type')).toHaveAttribute('content', 'website');
-	await expect(meta('article:published_time')).toHaveCount(0);
-	await expect(meta('og:image')).toHaveAttribute('content', 'https://kele14.com/og-default.png');
 });
 
 for (const { path, locale } of [
@@ -199,28 +194,3 @@ for (const { path, locale } of [
 		await expect(time).toHaveText(expected);
 	});
 }
-
-test('the About model shows a poster until the model loads', async ({ page, request }) => {
-	await page.goto('/about/');
-	const poster = await page.locator('#ship-viewer').getAttribute('poster');
-	expect(poster).toBe('/models/ship-poster.webp');
-	const response = await request.get(poster!);
-	await expect(response).toBeOK();
-	expect(response.headers()['content-type']).toBe('image/webp');
-});
-
-test('the About model is meshopt-compressed and still loads', async ({ page, request }) => {
-	const glb = await (await request.get('/models/ship.glb')).body();
-	// Keep the download small; the uncompressed export was 1.38 MB.
-	expect(glb.length).toBeLessThan(700_000);
-	const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
-	expect(json.extensionsRequired).toContain('EXT_meshopt_compression');
-
-	const errors: string[] = [];
-	page.on('pageerror', (error) => errors.push(error.message));
-	await page.goto('/about/');
-	const viewer = page.locator('#ship-viewer');
-	await expect.poll(() => viewer.evaluate((element) => (element as HTMLElement & { loaded: boolean }).loaded)).toBe(true);
-	await expect(page.locator('#model-fallback')).toBeHidden();
-	expect(errors).toEqual([]);
-});

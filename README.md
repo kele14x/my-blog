@@ -14,7 +14,7 @@ Source of [kele14.com](https://kele14.com): a bilingual (Chinese/English) blog w
 ## Project structure
 
 ```text
-├── public/               # static files: favicon, images, 3D model, default share image
+├── public/               # static files: favicon, images, default share image
 ├── src/
 │   ├── components/       # header, ToC, comments, interactive demos
 │   ├── content/blog/     # posts (Markdown / MDX)

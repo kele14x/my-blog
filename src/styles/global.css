@@ -31,14 +31,8 @@
 	--radius: 8px;
 	--shadow-hard: 4px 4px 0 2px var(--shadow);
 	--box-shadow: 0 0 0 2px var(--line), var(--shadow-hard);
-	/* Home hero: dusk gradient, sun disc and flat table block. */
+	/* Light surface for code blocks, display math and demo panels. */
 	--paper-3: #fff8ee;
-	--sun: #fbdcae;
-	--table: #9d5f58;
-	--sky-1: #46375f;
-	--sky-2: #9a6285;
-	--sky-3: #e79679;
-	--sky-4: #f7c99c;
 	/* Coins game palette (light): flat lofi fills, ink outlines. Dark below. */
 	--game-bg: #fff8ee;
 	--game-btn-border: #2b1626;
@@ -70,7 +64,6 @@
 	--shadow: #140f1d;
 	--table-line: #6f5c8a;
 	--paper-3: #221a2e;
-	--sun: #e9e2f2;
 	--game-bg: #221a2e;
 	--game-btn-border: #5b4870;
 	--game-btn-bg: #352a47;
@@ -98,7 +91,6 @@
 		--shadow: #140f1d;
 		--table-line: #6f5c8a;
 		--paper-3: #221a2e;
-		--sun: #e9e2f2;
 		--game-bg: #221a2e;
 		--game-btn-border: #5b4870;
 		--game-btn-bg: #352a47;

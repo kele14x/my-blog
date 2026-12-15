@@ -113,6 +113,13 @@ body {
 	font-family: var(--font-body);
 	margin: 0;
 	padding: 0;
+	/* Column flex with a full-viewport minimum keeps the footer at the bottom
+	   of the window when the content is short. `main` takes the leftover
+	   space, so the footer is pushed down instead of floating mid-page. */
+	display: flex;
+	flex-direction: column;
+	min-height: 100vh;
+	min-height: 100dvh;
 	text-align: left;
 	background: var(--page-bg);
 	word-wrap: break-word;
@@ -124,7 +131,11 @@ body {
 main {
 	width: 720px;
 	max-width: calc(100% - 2em);
-	margin: auto;
+	/* Grow to fill the space between header and footer. Auto margins would
+	   otherwise centre `main` vertically in the flex column and lift the
+	   footer off the bottom, so only centre it horizontally. */
+	flex: 1 0 auto;
+	margin: 0 auto;
 	padding: 3em 1em;
 }
 h1,

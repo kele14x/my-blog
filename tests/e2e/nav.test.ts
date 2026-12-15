@@ -57,7 +57,7 @@ test('the Projects navigation opens the Bus Generator project page', async ({ pa
 	expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 });
 
-test('Home has Projects and Blog sections without an H1', async ({ page }) => {
+test('Home has a screen-reader-only H1 above its Projects and Blog sections', async ({ page }) => {
 	await page.goto('/');
 	await expect(page).toHaveTitle('Home | kele14.com');
 	const siteLink = page.getByRole('navigation').getByRole('link', { name: '可乐 Si', exact: true });
@@ -65,8 +65,11 @@ test('Home has Projects and Blog sections without an H1', async ({ page }) => {
 	const icon = siteLink.locator('img');
 	await expect(icon).toBeVisible();
 	await expect(icon).toHaveJSProperty('naturalWidth', 128);
-	await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
 	const main = page.getByRole('main');
+	// The page keeps its layout without a visible title, but still names itself.
+	const heading = main.getByRole('heading', { level: 1 });
+	await expect(heading).toHaveText('可乐 Si');
+	await expect(heading).toHaveClass('sr-only');
 	await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Projects', 'Blog']);
 	const blog = main.getByRole('region', { name: 'Blog', exact: true });
 	await expect(blog.getByRole('link', { name: 'Read the blog' })).toHaveAttribute('href', '/blog');

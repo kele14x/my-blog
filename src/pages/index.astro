@@ -3,7 +3,7 @@ import BaseHead from '../components/BaseHead.astro';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import ProjectList from '../components/ProjectList.astro';
-import { SITE_DESCRIPTION } from '../consts';
+import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 
 const title = 'Home';
 ---
@@ -16,6 +16,9 @@ const title = 'Home';
 	<body>
 		<Header />
 		<main>
+			{/* The home page has no visible title of its own; this gives assistive
+			    technology and search engines the page's main heading. */}
+			<h1 class="sr-only">{SITE_TITLE}</h1>
 			<section aria-labelledby="home-projects">
 				<h2 id="home-projects">Projects</h2>
 				<ProjectList />

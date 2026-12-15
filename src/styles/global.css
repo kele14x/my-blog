@@ -166,6 +166,13 @@ h5 {
 h6 {
 	font-size: 0.875em;
 }
+/* A list that directly follows a heading keeps only the heading's own gap
+   below it. The browser's default 1em top margin on lists would otherwise
+   collapse against the heading margin and push the list away from its title,
+   which is why Home and Projects looked looser than the blog index. */
+:is(h1, h2, h3, h4, h5, h6) + :is(ul, ol) {
+	margin-top: 0;
+}
 strong,
 b {
 	font-weight: 700;

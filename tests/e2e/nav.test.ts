@@ -91,21 +91,72 @@ test('the 404 page uses the site title format', async ({ page }) => {
 	await expect(page).toHaveTitle('404 — Page not found | kele14.com');
 });
 
-test('the blog index uses a page heading and highlights post titles and dates on hover', async ({ page }) => {
+test('the blog index lists both language versions of every post, newest first', async ({ page, request }) => {
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.goto('/blog/');
 	await expect(page).toHaveTitle('Blog | kele14.com');
 
 	const main = page.getByRole('main');
 	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Blog');
-	const posts = main.getByRole('listitem');
-	await expect(main.getByRole('heading', { level: 2 })).toHaveCount(await posts.count());
 
-	const post = posts.first();
-	const title = post.getByRole('heading', { level: 2 });
-	await title.hover();
-	await expect(title).toHaveCSS('color', 'rgb(125, 54, 26)');
-	await expect(post.locator('time')).toHaveCSS('color', 'rgb(125, 54, 26)');
+	const posts = main.getByRole('listitem');
+	const postCount = await posts.count();
+	expect(postCount).toBeGreaterThan(1);
+
+	// One title per language, each in its own language and linking to its own page.
+	for (const lang of ['en', 'zh-Hans'] as const) {
+		await expect(main.locator(`h2.title[lang="${lang}"]`)).toHaveCount(postCount);
+	}
+	const first = posts.first();
+	await expect(first.locator('h2.title')).toHaveCount(2);
+	const links = first.getByRole('link');
+	await expect(links.nth(0)).toHaveAttribute('hreflang', 'en');
+	await expect(links.nth(1)).toHaveAttribute('hreflang', 'zh-Hans');
+	const hrefs = await links.evaluateAll((elements) => elements.map((element) => element.getAttribute('href')!));
+	expect(new Set(hrefs).size).toBe(2);
+	for (const href of hrefs) expect((await request.get(href)).ok(), href).toBe(true);
+
+	// Each version carries its own description, English first, and it is the
+	// same description the post page itself declares.
+	const descriptions = first.locator('p.description');
+	await expect(descriptions).toHaveCount(2);
+	await expect(descriptions.nth(0)).toHaveAttribute('lang', 'en');
+	await expect(descriptions.nth(1)).toHaveAttribute('lang', 'zh-Hans');
+	for (const [index, href] of hrefs.entries()) {
+		const html = await (await request.get(href)).text();
+		const declared = await page.evaluate(
+			(source) => new DOMParser().parseFromString(source, 'text/html')
+				.querySelector('meta[name="description"]')!
+				.getAttribute('content'),
+			html,
+		);
+		expect((await descriptions.nth(index).textContent())!.trim(), href).toBe(declared?.trim());
+	}
+
+	// The English title leads the entry but stays quieter than the Chinese one:
+	// smaller and grey.
+	const english = first.locator('h2.title[lang="en"]');
+	const chinese = first.locator('h2.title[lang="zh-Hans"]');
+	await expect(first.locator('h2.title').nth(0)).toHaveAttribute('lang', 'en');
+	const fontSize = (title: typeof english) =>
+		title.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+	expect(await fontSize(english)).toBeLessThan(await fontSize(chinese));
+	await expect(english.locator('a')).toHaveCSS('color', 'rgb(111, 77, 88)');
+	await expect(chinese.locator('a')).toHaveCSS('color', 'rgb(43, 22, 38)');
+
+	// Hovering a title highlights it, in either language.
+	await english.locator('a').hover();
+	await expect(english.locator('a')).toHaveCSS('color', 'rgb(125, 54, 26)');
+	await chinese.locator('a').hover();
+	await expect(chinese.locator('a')).toHaveCSS('color', 'rgb(125, 54, 26)');
+
+	// Newest first, with date ties broken by the base post id, so the order does
+	// not depend on how the collection happens to be loaded.
+	const items = await posts.evaluateAll((elements) => elements.map((element) => ({
+		date: Date.parse(element.querySelector('time')!.dateTime),
+		id: (element.querySelector('h2.title[lang="zh-Hans"] a')!.getAttribute('href')!).replace(/^\/blog\//, '').replace(/\/$/, ''),
+	})));
+	expect(items).toEqual(items.toSorted((a, b) => b.date - a.date || a.id.localeCompare(b.id, 'en')));
 });
 
 test('the blog index displays publication dates in UTC', async ({ page }) => {

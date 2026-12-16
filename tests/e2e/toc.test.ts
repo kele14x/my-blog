@@ -15,16 +15,26 @@ test.describe('table of contents', () => {
 		});
 		expect(boxes.tocLeft).toBeGreaterThanOrEqual(boxes.proseRight);
 
-		// Every link points at an existing heading anchor. Heading ids start
-		// with the section number, so match them as attribute values.
+		// Every link points at an existing heading anchor, and no anchor is
+		// prefixed with its section number, so ids stay stable when sections
+		// are added or moved.
 		const hrefs = await toc.locator('a').evaluateAll((links) =>
 			links.map((link) => link.getAttribute('href')!),
 		);
 		expect(hrefs.length).toBeGreaterThan(5);
 		for (const href of hrefs) {
 			const id = decodeURIComponent(href.slice(1));
-			await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
+			const heading = page.locator(`[id="${id}"]`);
+			await expect(heading).toHaveCount(1);
+			const number = await heading.locator('.heading-number').getAttribute('data-number');
+			if (number !== null) {
+				expect(id.startsWith(`${number}-`), `${id} must not start with section number ${number}`).toBe(false);
+			}
 		}
+		// The label repeats the heading text, without the number the heading shows.
+		const first = toc.locator('a').first();
+		await expect(first).toHaveText('Starting with UART and SPI');
+		await expect(first).not.toHaveText(/^\d/);
 	});
 
 	test('article and panel read as a centered group', async ({ page }) => {
@@ -56,35 +66,35 @@ test.describe('table of contents', () => {
 	test('clicking an entry jumps to that section', async ({ page }) => {
 		await page.goto('/blog/8b10b-encoding-en/');
 
-		const link = page.locator('nav.toc a[href="#5-the-decoder"]');
+		const link = page.locator('nav.toc a[href="#the-decoder"]');
 		await link.click();
 		await page.waitForFunction(() => window.scrollY > 0);
 
 		const headingTop = await page
-			.locator('[id="5-the-decoder"]')
+			.locator('[id="the-decoder"]')
 			.evaluate((el) => el.getBoundingClientRect().top);
 		expect(headingTop).toBeGreaterThanOrEqual(0);
 		expect(headingTop).toBeLessThan(120);
-		expect(page.url()).toContain('#5-the-decoder');
+		expect(page.url()).toContain('#the-decoder');
 	});
 
 	test('highlights the section being read while scrolling', async ({ page }) => {
 		await page.goto('/blog/8b10b-encoding-en/');
 
 		const current = page.locator('nav.toc a[aria-current="location"]');
-		await expect(current).toHaveAttribute('href', '#1-starting-with-uart-and-spi');
+		await expect(current).toHaveAttribute('href', '#starting-with-uart-and-spi');
 
-		await page.locator('[id="6-a-real-application-cpri"]').evaluate((el) => el.scrollIntoView());
-		await expect(current).toHaveAttribute('href', '#6-a-real-application-cpri');
+		await page.locator('[id="a-real-application-cpri"]').evaluate((el) => el.scrollIntoView());
+		await expect(current).toHaveAttribute('href', '#a-real-application-cpri');
 
 		await page.evaluate(() => window.scrollTo(0, 0));
-		await expect(current).toHaveAttribute('href', '#1-starting-with-uart-and-spi');
+		await expect(current).toHaveAttribute('href', '#starting-with-uart-and-spi');
 	});
 
 	test('the side panel stays visible while scrolling', async ({ page }) => {
 		await page.goto('/blog/8b10b-encoding-en/');
 
-		await page.locator('[id="6-a-real-application-cpri"]').evaluate((el) => el.scrollIntoView());
+		await page.locator('[id="a-real-application-cpri"]').evaluate((el) => el.scrollIntoView());
 		const toc = page.locator('nav.toc');
 		await expect(toc).toBeInViewport();
 		const top = await toc.evaluate((el) => el.getBoundingClientRect().top);
@@ -114,20 +124,20 @@ test.describe('table of contents', () => {
 		await expect(popup).toBeHidden();
 
 		// Scroll deep into the article: the button stays reachable.
-		await page.locator('[id="6-a-real-application-cpri"]').evaluate((el) => el.scrollIntoView());
+		await page.locator('[id="a-real-application-cpri"]').evaluate((el) => el.scrollIntoView());
 		await expect(toggle).toBeInViewport();
 
 		await toggle.click();
 		await expect(popup).toBeVisible();
 		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
-		await popup.locator('a[href="#5-the-decoder"]').click();
+		await popup.locator('a[href="#the-decoder"]').click();
 		// The popup closes after the jump.
 		await expect(popup).toBeHidden();
 		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-		await expect(page).toHaveURL(/#5-the-decoder$/);
+		await expect(page).toHaveURL(/#the-decoder$/);
 		await page.waitForFunction(() => {
-			const top = document.getElementById('5-the-decoder')!.getBoundingClientRect().top;
+			const top = document.getElementById('the-decoder')!.getBoundingClientRect().top;
 			return top >= 0 && top < 120;
 		});
 	});

@@ -6,12 +6,12 @@ import LofiBackdrop from './LofiBackdrop.astro';
 
 <header>
 	<nav>
-		<h2>
+		<div class="brand">
 			<a class="site-brand" href="/">
 				<img src="/iced-cola-icon.jpg" width="32" height="32" alt="" />
 				<span>{SITE_TITLE}</span>
 			</a>
-		</h2>
+		</div>
 		<div class="internal-links">
 			<HeaderLink href="/">Home</HeaderLink>
 			<HeaderLink href="/projects">Projects</HeaderLink>
@@ -123,7 +123,8 @@ import LofiBackdrop from './LofiBackdrop.astro';
 		background: var(--page-bg);
 		border-bottom: 2px solid var(--line);
 	}
-	h2 {
+	/* Not a heading: the brand would otherwise be an h2 ahead of the page h1. */
+	.brand {
 		margin: 0;
 		font-size: 1em;
 	}
@@ -168,7 +169,7 @@ import LofiBackdrop from './LofiBackdrop.astro';
 		.internal-links {
 			flex-wrap: wrap;
 		}
-		h2 {
+		.brand {
 			flex-basis: 100%;
 			padding-top: 0.75rem;
 		}

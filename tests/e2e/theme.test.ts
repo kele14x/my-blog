@@ -296,7 +296,11 @@ test('section numbers stay dimmer than the heading text in both themes', async (
 	await page.goto('/blog/8b10b-encoding-en/');
 	const section = page.locator('.prose h2').first();
 	const number = section.locator('.heading-number');
-	await expect(number).toHaveText('1 ');
+	// The number is generated from data-number, so it is visible but never
+	// becomes part of the heading text, its id or the table of contents.
+	await expect(number).toHaveAttribute('data-number', '1');
+	await expect(number).toHaveText('');
+	expect(await number.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(0);
 	for (const [theme, headingColor, numberColor] of [
 		['light', 'rgb(43, 22, 38)', 'rgb(125, 54, 26)'],
 		['dark', 'rgb(243, 227, 211)', 'rgb(240, 165, 140)'],
@@ -305,5 +309,6 @@ test('section numbers stay dimmer than the heading text in both themes', async (
 		await expectTheme(page, theme);
 		await expect(section).toHaveCSS('color', headingColor);
 		await expect(number).toHaveCSS('color', numberColor);
+		expect(await number.evaluate((el) => getComputedStyle(el, '::before').content)).not.toBe('none');
 	}
 });

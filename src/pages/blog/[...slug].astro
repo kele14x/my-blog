@@ -11,7 +11,7 @@ export async function getStaticPaths() {
 			translations: post.data.translationKey
 				? posts
 					.filter((entry) => entry.data.translationKey === post.data.translationKey)
-					.map((entry) => ({ lang: entry.data.lang ?? 'en', href: `/blog/${entry.id}/` }))
+					.map((entry) => ({ lang: entry.data.lang, href: `/blog/${entry.id}/` }))
 				: [],
 		},
 	}));

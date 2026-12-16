@@ -10,7 +10,10 @@ const blog = defineCollection({
 		z.object({
 			title: z.string(),
 			description: z.string(),
-			lang: z.string().optional(),
+			// Every post states its language, and only these two values are
+			// valid: the feeds, <html lang>, the dates and the demos all branch
+			// on it, so a typo must fail the build instead of shipping.
+			lang: z.enum(['en', 'zh-Hans']),
 			translationKey: z.string().optional(),
 			// Transform string to Date object
 			pubDate: z.coerce.date(),

@@ -9,6 +9,8 @@ interface Props {
 	title: string;
 	description: string;
 	image?: ImageMetadata;
+	/** Page language, used for `og:locale`. Defaults to English. */
+	lang?: string;
 	/** Marks the page as an article for Open Graph. */
 	article?: { publishedTime: Date; modifiedTime?: Date };
 }
@@ -18,9 +20,10 @@ const DEFAULT_OG_IMAGE = { src: '/og-default.png', width: 1200, height: 630 };
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 
-const { title, description, image, article } = Astro.props;
+const { title, description, image, lang, article } = Astro.props;
 const socialTitle = `${title} | ${SITE_TITLE}`;
 const ogImage = image ?? DEFAULT_OG_IMAGE;
+const ogLocale = lang?.startsWith('zh') ? 'zh_CN' : 'en_US';
 ---
 
 <!-- Global Metadata -->
@@ -86,6 +89,8 @@ const ogImage = image ?? DEFAULT_OG_IMAGE;
 <!-- Open Graph / Facebook -->
 <meta property="og:type" content={article ? 'article' : 'website'} />
 <meta property="og:url" content={Astro.url} />
+<meta property="og:site_name" content={SITE_TITLE} />
+<meta property="og:locale" content={ogLocale} />
 <meta property="og:title" content={socialTitle} />
 <meta property="og:description" content={description} />
 <meta property="og:image" content={new URL(ogImage.src, Astro.site)} />

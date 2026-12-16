@@ -108,9 +108,18 @@ pubDate: '2026-11-18'
 正文写在这里。
 ```
 
-and `src/content/blog/hello-world-en.md` with `lang: 'en'` and the same `translationKey`. Chinese posts go into `/rss-zh.xml`, English posts into `/rss.xml`.
+and `src/content/blog/hello-world-en.md` with `lang: 'en'` and the same `translationKey`. Chinese posts go into `/rss-zh.xml`, English posts into `/rss.xml`. `lang` accepts only `'en'` and `'zh-Hans'`; any other value (or a missing one) fails the build.
 
 Then `git add`, `commit`, `push` — Cloudflare rebuilds and publishes automatically.
+
+## Comments (Giscus)
+
+Comments are rendered only in production builds on Cloudflare Pages' `main` branch, and the widget loads only on `https://kele14.com`, so preview deployments stay comment-free. To check the widget and its theme sync locally, build with the override and preview the result:
+
+```bash
+GISCUS_ENABLED=1 npm run build
+npm run preview
+```
 
 ## Local development
 

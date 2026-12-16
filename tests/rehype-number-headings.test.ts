@@ -17,7 +17,20 @@ function textOf(node: ElementContent): string {
 	return node.type === 'element' ? node.children.map(textOf).join('') : '';
 }
 
-function numbered(...children: ElementContent[]): string[] {
+/** The number each heading was given, in document order. */
+function numbers(...children: ElementContent[]): (string | undefined)[] {
+	const tree: Root = { type: 'root', children };
+	rehypeNumberHeadings()(tree);
+	return tree.children
+		.filter((node): node is Element => node.type === 'element')
+		.map((node) => {
+			const first = node.children[0];
+			return first?.type === 'element' ? String(first.properties?.dataNumber) : undefined;
+		});
+}
+
+/** The text each heading still exposes, in document order. */
+function texts(...children: ElementContent[]): string[] {
 	const tree: Root = { type: 'root', children };
 	rehypeNumberHeadings()(tree);
 	return tree.children.filter((node): node is Element => node.type === 'element').map((node) => textOf(node));
@@ -25,23 +38,30 @@ function numbered(...children: ElementContent[]): string[] {
 
 test('h2, h3 and h4 become 1, 1.2 and 1.2.3 without a trailing dot', () => {
 	assert.deepEqual(
-		numbered(heading(2, 'Encoder'), heading(3, 'Tables'), heading(4, '5b/6b'), heading(3, 'State machine'), heading(2, 'Decoder')),
-		['1 Encoder', '1.1 Tables', '1.1.1 5b/6b', '1.2 State machine', '2 Decoder'],
+		numbers(heading(2, 'Encoder'), heading(3, 'Tables'), heading(4, '5b/6b'), heading(3, 'State machine'), heading(2, 'Decoder')),
+		['1', '1.1', '1.1.1', '1.2', '2'],
 	);
 });
 
 test('deeper counters reset when a shallower heading starts', () => {
 	assert.deepEqual(
-		numbered(heading(2, 'A'), heading(4, 'deep'), heading(2, 'B'), heading(3, 'b'), heading(3, 'c')),
-		['1 A', '1.0.1 deep', '2 B', '2.1 b', '2.2 c'],
+		numbers(heading(2, 'A'), heading(4, 'deep'), heading(2, 'B'), heading(3, 'b'), heading(3, 'c')),
+		['1', '1.0.1', '2', '2.1', '2.2'],
 	);
 });
 
 test('an h1 in the body is left alone and does not count', () => {
-	assert.deepEqual(numbered(heading(1, 'Title'), heading(2, 'A'), heading(2, 'B')), ['Title', '1 A', '2 B']);
+	assert.deepEqual(numbers(heading(1, 'Title'), heading(2, 'A'), heading(2, 'B')), [undefined, '1', '2']);
 });
 
-test('the number sits in its own span ahead of the existing heading content', () => {
+test('the number stays out of the heading text, so ids and the ToC never include it', () => {
+	assert.deepEqual(
+		texts(heading(2, 'Encoder'), heading(3, 'Tables'), heading(2, 'Decoder')),
+		['Encoder', 'Tables', 'Decoder'],
+	);
+});
+
+test('the number sits in its own empty span ahead of the existing heading content', () => {
 	const section: Element = {
 		type: 'element',
 		tagName: 'h3',
@@ -53,8 +73,8 @@ test('the number sits in its own span ahead of the existing heading content', ()
 	assert.deepEqual(section.children[0], {
 		type: 'element',
 		tagName: 'span',
-		properties: { className: ['heading-number'] },
-		children: [{ type: 'text', value: '1.1 ' }],
+		properties: { className: ['heading-number'], dataNumber: '1.1' },
+		children: [],
 	});
 	assert.equal(textOf(section.children[1]), 'GF(2)');
 });

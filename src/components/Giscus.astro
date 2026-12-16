@@ -5,11 +5,16 @@ interface Props {
 }
 
 const { postId, lang } = Astro.props;
+// Comments ship with production builds on Cloudflare Pages' main branch.
+// GISCUS_ENABLED=1 renders them anywhere else, so a local build + preview can
+// smoke-test the widget and its theme sync.
+const forced = process.env.GISCUS_ENABLED === '1';
 const enabled =
 	import.meta.env.PROD &&
-	process.env.CF_PAGES === '1' &&
-	process.env.CF_PAGES_BRANCH === 'main';
-const productionOrigin = Astro.site!.origin;
+	(forced || (process.env.CF_PAGES === '1' && process.env.CF_PAGES_BRANCH === 'main'));
+// Without the override, the widget only loads on the production origin, so
+// preview deployments never create discussions or load third-party scripts.
+const productionOrigin = forced ? undefined : Astro.site!.origin;
 ---
 
 {enabled && (
@@ -35,7 +40,8 @@ const productionOrigin = Astro.site!.origin;
 		<script is:inline>
 			(() => {
 				const container = document.querySelector('#comments .giscus');
-				if (window.location.origin !== container.dataset.productionOrigin) return;
+				const productionOrigin = container.dataset.productionOrigin;
+				if (productionOrigin && window.location.origin !== productionOrigin) return;
 
 				const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 				const resolvedTheme = () => {

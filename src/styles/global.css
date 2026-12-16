@@ -204,11 +204,17 @@ p {
 }
 /* Section numbers (1, 1.2, 1.2.3) lead every post heading: accent-colored and
    monospaced so they read as a label, while the heading text stays the thing
-   you read. */
+   you read. The number comes from the `data-number` attribute that
+   rehype-number-headings sets, so it never becomes part of the heading text,
+   its id, or the table of contents. */
 .prose .heading-number {
 	color: var(--accent);
 	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	font-size: 0.85em;
+}
+.prose .heading-number::before {
+	content: attr(data-number);
+	margin-right: 0.3em;
 }
 /* A short accent bar under every section heading. */
 .prose h2::after {

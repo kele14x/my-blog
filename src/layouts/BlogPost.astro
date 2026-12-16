@@ -16,8 +16,11 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	headings: MarkdownHeading[];
 };
 
-const { title, description, pubDate, updatedDate, heroImage, postId, translationKey, lang = 'en', translations, headings } = Astro.props;
+const { title, description, pubDate, updatedDate, heroImage, postId, translationKey, lang, translations, headings } = Astro.props;
 const isZh = lang.startsWith('zh');
+// Search engines need a fallback for readers whose language matches neither
+// version; English is the wider audience, so it is the default.
+const defaultHref = (translations.find((translation) => translation.lang === 'en') ?? translations[0])?.href;
 ---
 
 <html lang={lang}>
@@ -26,11 +29,13 @@ const isZh = lang.startsWith('zh');
 			title={title}
 			description={description}
 			image={heroImage}
+			lang={lang}
 			article={{ publishedTime: pubDate, modifiedTime: updatedDate }}
 		/>
 		{translations.map((translation) => (
 			<link rel="alternate" hreflang={translation.lang} href={new URL(translation.href, Astro.site)} />
 		))}
+		{defaultHref && <link rel="alternate" hreflang="x-default" href={new URL(defaultHref, Astro.site)} />}
 		<style>
 			main {
 				width: calc(100% - 2em);

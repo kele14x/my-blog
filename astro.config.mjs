@@ -7,6 +7,7 @@ import { defineConfig } from 'astro/config';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import rehypeNumberHeadings from './src/lib/rehype-number-headings.ts';
+import { systemrdlGrammar } from './src/lib/shiki-systemrdl.ts';
 
 // https://astro.build/config
 export default defineConfig({
@@ -19,6 +20,7 @@ export default defineConfig({
 			rehypePlugins: [rehypeNumberHeadings, rehypeKatex],
 		}),
 		shikiConfig: {
+			langs: [systemrdlGrammar],
 			themes: {
 				light: 'one-light',
 				dark: 'one-dark-pro',

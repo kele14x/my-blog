@@ -63,6 +63,14 @@ test.describe('table of contents', () => {
 		await expect(page.locator('nav.toc h2')).toHaveText('目录');
 	});
 
+	test('exposes only one TOC h2 heading in the DOM', async ({ page }) => {
+		for (const path of ['/blog/8b10b-encoding-en/', '/blog/12-coins-game/']) {
+			await page.goto(path);
+			await expect(page.locator('h2').filter({ hasText: /^(On this page|目录)$/i })).toHaveCount(1);
+			await expect(page.locator('#toc-popup h2')).toHaveCount(0);
+		}
+	});
+
 	test('clicking an entry jumps to that section', async ({ page }) => {
 		await page.goto('/blog/8b10b-encoding-en/');
 

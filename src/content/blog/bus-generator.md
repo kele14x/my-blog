@@ -30,7 +30,9 @@ tags: ['RTL', 'FPGA', 'Tooling']
 工具本身的 Python 代码很轻量，运行时只依赖 `systemrdl-compiler` 和 `jinja2`。一条命令就能同时生成多份文件：
 
 ```bash
-uv run bus-generator samples/gpio.rdl -o out -t axi4l c_header tb_axi4l
+uv run bus-generator samples/gpio.rdl \
+  -o out \
+  -t axi4l c_header tb_axi4l
 ```
 
 内部流程很直白：先用 `systemrdl-compiler` 解析并展开 `.rdl`，得到完整的地址映射树；在生成代码之前先跑一遍设计约束检查，把不支持的写法或明显错误提前拦下来；接着提取出寄存器、字段和外部存储的元数据，交给 Jinja2 模板渲染出 Verilog、C 头文件和 testbench。
@@ -46,9 +48,10 @@ AXI4-Lite 协议乍一看很简单，它把读写总线都抽象成“请求—�
 
 ### 通道解耦与跨目标保序
 
-<img src="/images/bus-generator/axi4l-datapath.svg" alt="Bus Generator 生成的 AXI4-Lite 寄存器模块微架构图，展示 AW/W/AR 请求 FIFO、读写发射槽、译码与门控、本地 CSR 与外部 RAM 适配器以及响应归并与 B/R 响应 FIFO 的完整数据流。" width="1438" height="932" loading="lazy" decoding="async" style="background-color: white;" />
-
-*AXI4-Lite 寄存器模块的完整数据流：独立的读写引擎共享本地 CSR 路径和可选的外部 RAM 适配器。*
+<figure class="diagram-figure">
+<img src="/images/bus-generator/axi4l-datapath.svg" alt="Bus Generator 生成的 AXI4-Lite 寄存器模块微架构图，展示 AW/W/AR 请求 FIFO、读写发射槽、译码与门控、本地 CSR 与外部 RAM 适配器以及响应归并与 B/R 响应 FIFO 的完整数据流。" width="1500" height="805" loading="lazy" decoding="async" />
+<figcaption>图 1：AXI4-Lite 寄存器模块的完整数据流——独立的读写引擎共享本地 CSR 路径与可选的外部 RAM 适配器。</figcaption>
+</figure>
 
 现在的版本把读写彻底拆成两条独立路径，入口和出口都加上小 FIFO 做通道解耦。对写路径来说，地址（`AW`）和数据（`W`）各自缓冲，凑齐一对再一起往后发；译码后根据地址把请求分发到本地 CSR 或某块外部 RAM，最后把各目标的完成响应汇总进响应 FIFO 返回给主设备。
 
@@ -70,9 +73,10 @@ AXI4-Lite 协议乍一看很简单，它把读写总线都抽象成“请求—�
 
 ### 外部 RAM 适配器
 
-<img src="/images/bus-generator/external-ram-adapter.svg" alt="外部 RAM 适配器微架构图，展示读写轮询仲裁器、命令格式化、4 深度读写 Tag FIFO、零延迟旁路、完成译码和寄存响应输出。" width="1419" height="932" loading="lazy" decoding="async" style="background-color: white;" />
-
-*每块外部 RAM 各自配一个适配器，在单命令口上做读写轮询仲裁，并用 Tag FIFO 和零延迟旁路按序回收响应。*
+<figure class="diagram-figure">
+<img src="/images/bus-generator/external-ram-adapter.svg" alt="外部 RAM 适配器微架构图，展示读写轮询仲裁器、命令格式化、4 深度读写 Tag FIFO、零延迟旁路、完成译码和寄存响应输出。" width="1480" height="802" loading="lazy" decoding="async" />
+<figcaption>图 2：外部 RAM 适配器微架构——在单命令口上做读写轮询仲裁，并用 Tag FIFO 与零延迟旁路按序回收响应。</figcaption>
+</figure>
 
 在 `.rdl` 里声明的每块 `external mem` 都会配一个独立适配器，对外只暴露一组简单的单端口同步接口。为了同时兼容组合逻辑查表、单拍 BRAM 和多拍流水线 SRAM，我对外部 RAM 的要求压得很低：每次收下请求（不管读还是写）后，按顺序回一个 `valid` 就行；写操作也等 RAM 的 `valid` 回来再给 AXI 应答，不提前报成功。
 
@@ -120,7 +124,9 @@ addrmap gpio {
 执行：
 
 ```bash
-uv run bus-generator samples/gpio.rdl -o out -t axi4l c_header tb_axi4l
+uv run bus-generator samples/gpio.rdl \
+  -o out \
+  -t axi4l c_header tb_axi4l
 ```
 
 会在 `out/` 下生成三份文件：带完整 AXI4-Lite 从接口和硬件端口的 `gpio_regs.v`、包含各寄存器地址与字段宏定义的 `gpio.h`，以及可以直接扔进仿真器跑基本检查的 `tb_gpio_regs.v`。

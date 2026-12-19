@@ -34,7 +34,9 @@ const description = 'A Python command-line tool that generates Verilog AXI4-Lite
 				<h2>Quick start</h2>
 				<p>With Python 3.14 and <code>uv</code>, run this from the repository root:</p>
 				<pre><code>{`uv sync
-uv run bus-generator samples/gpio.rdl -o out -t axi4l c_header`}</code></pre>
+uv run bus-generator samples/gpio.rdl \\
+  -o out \\
+  -t axi4l c_header`}</code></pre>
 				<p>This generates the Verilog module and C header for the bundled GPIO sample in <code>out/</code>.</p>
 			</div>
 		</main>

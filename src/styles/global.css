@@ -150,6 +150,7 @@ h6 {
 }
 h1 {
 	font-size: 2.25em;
+	text-wrap: balance;
 }
 h2 {
 	font-size: 1.75em;
@@ -262,6 +263,23 @@ img {
 	height: auto;
 	border-radius: 8px;
 }
+.prose figure {
+	margin: 0 0 1rem 0;
+}
+.prose figure img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border: 2px solid var(--line);
+	border-radius: var(--radius);
+}
+.prose figcaption {
+	margin-top: 0.5rem;
+	font-size: 0.875em;
+	line-height: 1.5;
+	color: rgb(var(--gray));
+	text-align: center;
+}
 /* Inline code: a faint accent-tinted chip instead of a heavy gray block,
    so it reads as code without dominating light-theme paragraphs. */
 code {
@@ -283,6 +301,7 @@ pre.astro-code span {
 pre.astro-code {
 	border: 2px solid var(--line);
 	box-shadow: var(--shadow-hard);
+	font-size: 0.9em;
 }
 /* Line numbers injected by the transformer in astro.config.mjs. The gutter
    color overrides the Shiki palette rule above (higher specificity). */
@@ -309,6 +328,9 @@ pre.astro-code span.line-number {
 	}
 }
 pre {
+	box-sizing: border-box;
+	max-width: 100%;
+	overflow-x: auto;
 	padding: 0.75em 1em;
 	border-radius: 8px;
 	line-height: 1.5;
@@ -332,6 +354,14 @@ hr {
 @media (max-width: 720px) {
 	main {
 		padding: 1em;
+	}
+	pre {
+		padding: 0.7em 0.85em;
+	}
+	pre.astro-code span.line-number {
+		width: 1.8em;
+		margin-right: 0.85em;
+		padding-right: 0.5em;
 	}
 }
 

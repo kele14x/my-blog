@@ -7,6 +7,7 @@ import Footer from '../components/Footer.astro';
 import FormattedDate from '../components/FormattedDate.astro';
 import Header from '../components/Header.astro';
 import Giscus from '../components/Giscus.astro';
+import ImageLightbox from '../components/ImageLightbox.astro';
 import TableOfContents from '../components/TableOfContents.astro';
 import 'katex/dist/katex.min.css';
 
@@ -182,6 +183,7 @@ const defaultHref = (translations.find((translation) => translation.lang === 'en
 					<Giscus postId={translationKey ?? postId} lang={lang} />
 				</div>
 				<TableOfContents headings={headings} lang={lang} />
+				<ImageLightbox lang={lang} />
 			</article>
 		</main>
 		<Footer />

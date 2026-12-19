@@ -1,0 +1,189 @@
+---
+interface Props {
+	lang?: string;
+}
+
+const { lang = 'en' } = Astro.props;
+const isZh = lang.startsWith('zh');
+const dialogLabel = isZh ? '图片大图预览' : 'Image preview';
+const zoomActualLabel = isZh ? '100%' : 'Actual size';
+const zoomFitLabel = isZh ? '适应屏幕' : 'Fit';
+const closeLabel = isZh ? '关闭' : 'Close';
+const enlargeHint = isZh ? '点击放大查看' : 'Click to enlarge';
+---
+
+<dialog
+	id="image-lightbox"
+	class="image-lightbox"
+	aria-label={dialogLabel}
+	data-zoom="fit"
+	data-label-actual={zoomActualLabel}
+	data-label-fit={zoomFitLabel}
+	data-enlarge-hint={enlargeHint}
+>
+	<div class="lightbox-toolbar">
+		<button type="button" class="lightbox-zoom" aria-pressed="false">{zoomActualLabel}</button>
+		<button type="button" class="lightbox-close" aria-label={closeLabel}>{closeLabel}</button>
+	</div>
+	<div class="lightbox-stage">
+		<img class="lightbox-img" alt="" />
+	</div>
+	<p class="lightbox-caption" hidden></p>
+</dialog>
+
+<script>
+	const dialog = document.getElementById('image-lightbox') as HTMLDialogElement | null;
+	if (dialog) {
+		const stage = dialog.querySelector<HTMLDivElement>('.lightbox-stage')!;
+		const preview = dialog.querySelector<HTMLImageElement>('.lightbox-img')!;
+		const caption = dialog.querySelector<HTMLParagraphElement>('.lightbox-caption')!;
+		const zoomBtn = dialog.querySelector<HTMLButtonElement>('.lightbox-zoom')!;
+		const closeBtn = dialog.querySelector<HTMLButtonElement>('.lightbox-close')!;
+		const labelActual = dialog.dataset.labelActual ?? 'Actual size';
+		const labelFit = dialog.dataset.labelFit ?? 'Fit';
+		const enlargeHint = dialog.dataset.enlargeHint ?? 'Click to enlarge';
+		let trigger: HTMLImageElement | null = null;
+
+		const setZoom = (mode: 'fit' | 'actual') => {
+			dialog.dataset.zoom = mode;
+			const isActual = mode === 'actual';
+			zoomBtn.setAttribute('aria-pressed', String(isActual));
+			zoomBtn.textContent = isActual ? labelFit : labelActual;
+			stage.scrollTo(0, 0);
+		};
+
+		const openLightbox = (img: HTMLImageElement) => {
+			trigger = img;
+			preview.src = img.currentSrc || img.src;
+			preview.alt = img.alt;
+			const figcaption = img.closest('figure')?.querySelector('figcaption')?.textContent?.trim();
+			const text = figcaption || img.alt.trim();
+			caption.textContent = text;
+			caption.hidden = text.length === 0;
+			setZoom('fit');
+			dialog.showModal();
+		};
+
+		const closeLightbox = () => {
+			if (dialog.open) dialog.close();
+		};
+
+		for (const img of document.querySelectorAll<HTMLImageElement>('.prose img:not(.no-lightbox)')) {
+			img.classList.add('zoomable');
+			if (!img.hasAttribute('tabindex')) img.setAttribute('tabindex', '0');
+			if (!img.hasAttribute('role')) img.setAttribute('role', 'button');
+			if (!img.hasAttribute('title')) img.title = enlargeHint;
+			img.addEventListener('click', () => openLightbox(img));
+			img.addEventListener('keydown', (event) => {
+				if (event.key === 'Enter' || event.key === ' ') {
+					event.preventDefault();
+					openLightbox(img);
+				}
+			});
+		}
+
+		zoomBtn.addEventListener('click', () => {
+			setZoom(dialog.dataset.zoom === 'actual' ? 'fit' : 'actual');
+		});
+		closeBtn.addEventListener('click', closeLightbox);
+		dialog.addEventListener('click', (event) => {
+			if (event.target === dialog) closeLightbox();
+		});
+		dialog.addEventListener('close', () => {
+			preview.removeAttribute('src');
+			trigger?.focus();
+			trigger = null;
+		});
+	}
+</script>
+
+<style>
+	:global(.prose img.zoomable) {
+		cursor: zoom-in;
+	}
+	:global(.prose img.zoomable:focus-visible) {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.image-lightbox {
+		box-sizing: border-box;
+		width: min(94vw, 1360px);
+		max-width: 94vw;
+		max-height: 92vh;
+		padding: 0.75rem;
+		border: 2px solid var(--line);
+		border-radius: var(--radius);
+		background: var(--surface);
+		color: rgb(var(--gray-dark));
+		box-shadow: var(--shadow-hard);
+	}
+	.image-lightbox[open] {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+	}
+	.image-lightbox::backdrop {
+		background: rgba(20, 15, 29, 0.78);
+	}
+	.lightbox-toolbar {
+		display: flex;
+		justify-content: flex-end;
+		gap: 0.5rem;
+		flex: none;
+	}
+	.lightbox-toolbar button {
+		font-family: inherit;
+		font-size: 0.875em;
+		font-weight: 700;
+		padding: 0.35em 0.8em;
+		border: 2px solid var(--line);
+		border-radius: 6px;
+		background: var(--paper-3);
+		color: rgb(var(--black));
+		cursor: pointer;
+	}
+	.lightbox-toolbar button:hover {
+		color: var(--accent);
+		border-color: var(--accent);
+	}
+	.lightbox-toolbar button:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.lightbox-stage {
+		overflow: auto;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 0;
+		flex: 1 1 auto;
+		padding: 0.5rem;
+		border: 2px solid var(--line);
+		border-radius: 6px;
+		background: var(--paper-3);
+	}
+	.lightbox-img {
+		display: block;
+		max-width: 100%;
+		max-height: calc(92vh - 7.5rem);
+		width: auto;
+		height: auto;
+		border-radius: 4px;
+	}
+	.image-lightbox[data-zoom='actual'] .lightbox-stage {
+		align-items: flex-start;
+		justify-content: flex-start;
+	}
+	.image-lightbox[data-zoom='actual'] .lightbox-img {
+		max-width: none;
+		max-height: none;
+	}
+	.lightbox-caption {
+		margin: 0;
+		font-size: 0.875em;
+		line-height: 1.5;
+		color: rgb(var(--gray));
+		text-align: center;
+		flex: none;
+	}
+</style>

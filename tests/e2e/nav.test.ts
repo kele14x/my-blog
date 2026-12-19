@@ -37,6 +37,7 @@ test('the Projects navigation opens the Bus Generator project page', async ({ pa
 	await expect(page.locator('.internal-links a.active')).toHaveText('Projects');
 	const main = page.getByRole('main');
 	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Projects');
+	await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
 	await main.getByRole('link', { name: 'Bus Generator', exact: true }).click();
 
 	await expect(page).toHaveURL('/projects/bus-generator/');
@@ -57,7 +58,7 @@ test('the Projects navigation opens the Bus Generator project page', async ({ pa
 	expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 });
 
-test('Home has a screen-reader-only H1 above its Projects and Blog sections', async ({ page }) => {
+test('Home has a visible H1, tagline, Projects, and 4 recent posts', async ({ page }) => {
 	await page.goto('/');
 	await expect(page).toHaveTitle('Home | kele14.com');
 	const siteLink = page.getByRole('navigation').getByRole('link', { name: '可乐 Si', exact: true });
@@ -66,13 +67,14 @@ test('Home has a screen-reader-only H1 above its Projects and Blog sections', as
 	await expect(icon).toBeVisible();
 	await expect(icon).toHaveJSProperty('naturalWidth', 128);
 	const main = page.getByRole('main');
-	// The page keeps its layout without a visible title, but still names itself.
 	const heading = main.getByRole('heading', { level: 1 });
-	await expect(heading).toHaveText('可乐 Si');
-	await expect(heading).toHaveClass('sr-only');
-	await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Projects', 'Blog']);
-	const blog = main.getByRole('region', { name: 'Blog', exact: true });
-	await expect(blog.getByRole('link', { name: 'Read the blog' })).toHaveAttribute('href', '/blog');
+	await expect(heading).toHaveText('Hardware, RTL & Coding Notes');
+	await expect(heading).toBeVisible();
+	await expect(main.locator('.tagline')).toContainText('FPGA/ASIC architecture');
+	await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Projects', 'Recent Posts']);
+	const blog = main.getByRole('region', { name: 'Recent Posts', exact: true });
+	await expect(blog.getByRole('listitem')).toHaveCount(4);
+	await expect(blog.getByRole('link', { name: 'All posts →' })).toHaveAttribute('href', '/blog/');
 	const projects = main.getByRole('region', { name: 'Projects', exact: true });
 	const project = projects.getByRole('listitem').filter({ hasText: 'Bus Generator' });
 	await expect(project).toContainText('Verilog AXI4-Lite control and status register');
@@ -98,6 +100,7 @@ test('the blog index lists both language versions of every post, newest first', 
 
 	const main = page.getByRole('main');
 	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Blog');
+	await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
 
 	const posts = main.getByRole('listitem');
 	const postCount = await posts.count();

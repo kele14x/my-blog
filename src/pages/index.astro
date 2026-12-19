@@ -1,33 +1,106 @@
 ---
+import { getCollection } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
 import Footer from '../components/Footer.astro';
+import FormattedDate from '../components/FormattedDate.astro';
 import Header from '../components/Header.astro';
 import ProjectList from '../components/ProjectList.astro';
-import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+import { SITE_DESCRIPTION } from '../consts';
+import { groupBlogPosts } from '../lib/blog-groups';
 
 const title = 'Home';
+const recentPosts = groupBlogPosts(await getCollection('blog')).slice(0, 4);
 ---
 
 <!doctype html>
 <html lang="en">
 	<head>
 		<BaseHead title={title} description={SITE_DESCRIPTION} />
+		<style>
+			.hero {
+				margin-bottom: 2.5rem;
+			}
+			.hero h1 {
+				margin: 0 0 0.5rem 0;
+				font-size: 1.75em;
+			}
+			.tagline {
+				margin: 0;
+				color: rgb(var(--gray));
+				font-size: 1.05em;
+				line-height: 1.6;
+			}
+			section + section {
+				margin-top: 2.5rem;
+			}
+			section[aria-labelledby='home-blog'] li + li {
+				margin-top: 0.5rem;
+			}
+			.secondary-link {
+				color: rgb(var(--gray));
+			}
+			.secondary-link:hover {
+				color: var(--accent);
+			}
+			.recent-date {
+				color: rgb(var(--gray));
+				font-size: 0.875em;
+				white-space: nowrap;
+			}
+			.all-posts {
+				margin: 1rem 0 0;
+			}
+		</style>
 	</head>
 	<body>
 		<Header />
 		<main>
-			{/* The home page has no visible title of its own; this gives assistive
-			    technology and search engines the page's main heading. */}
-			<h1 class="sr-only">{SITE_TITLE}</h1>
+			<div class="hero">
+				<h1>Hardware, RTL &amp; Coding Notes</h1>
+				<p class="tagline">
+					Bilingual articles on digital design, FPGA/ASIC architecture, error-correcting codes, and
+					open-source hardware tooling.
+				</p>
+			</div>
 			<section aria-labelledby="home-projects">
 				<h2 id="home-projects">Projects</h2>
 				<ProjectList />
 			</section>
 			<section aria-labelledby="home-blog">
-				<h2 id="home-blog">Blog</h2>
+				<h2 id="home-blog">Recent Posts</h2>
 				<ul>
-					<li><a href="/blog">Read the blog</a></li>
+					{recentPosts.map(({ base, translations }) => {
+						const ordered = translations.toSorted((a, b) =>
+							a.data.lang.startsWith('zh') === b.data.lang.startsWith('zh')
+								? 0
+								: a.data.lang.startsWith('zh')
+									? -1
+									: 1,
+						);
+						return (
+							<li>
+								{ordered.map((translation, index) => (
+									<Fragment>
+										{index > 0 && ' / '}
+										<a
+											class:list={[{ 'secondary-link': translation.data.lang === 'en' }]}
+											href={`/blog/${translation.id}/`}
+											lang={translation.data.lang}
+											hreflang={translation.data.lang}
+										>
+											{translation.data.title}
+										</a>
+									</Fragment>
+								))}
+								<span class="recent-date">
+									{' · '}
+									<FormattedDate date={base.data.pubDate} />
+								</span>
+							</li>
+						);
+					})}
 				</ul>
+				<p class="all-posts"><a href="/blog/">All posts →</a></p>
 			</section>
 		</main>
 		<Footer />

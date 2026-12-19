@@ -25,6 +25,9 @@ const orderedTags = [
 			main {
 				width: 720px;
 			}
+			h1 {
+				margin-bottom: 1rem;
+			}
 			.tag-filters {
 				display: flex;
 				flex-wrap: wrap;
@@ -160,7 +163,7 @@ const orderedTags = [
 	<body>
 		<Header />
 		<main>
-			<h1 class="sr-only">Blog</h1>
+			<h1>Blog</h1>
 			{orderedTags.length > 0 && (
 				<div class="tag-filters" role="group" aria-label="Filter posts by topic">
 					<button type="button" class="tag-filter" data-tag="" aria-pressed="true">

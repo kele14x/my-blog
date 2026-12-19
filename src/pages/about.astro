@@ -1,0 +1,44 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<BaseHead
+			title="About"
+			description="About Kele (可乐 Si) — hardware design notes, FPGA/ASIC architecture, error-correcting codes, and open-source RTL tooling."
+		/>
+	</head>
+	<body>
+		<Header />
+		<main>
+			<h1>About</h1>
+			<div class="prose">
+				<p>
+					Hi, I'm <strong>Kele (可乐 Si)</strong>. <code>kele14.com</code> is my bilingual
+					(Chinese/English) notebook for hardware design, RTL engineering, error-correcting codes,
+					and open-source tooling.
+				</p>
+
+				<h2>Focus Areas</h2>
+				<ul>
+					<li><strong>RTL &amp; SystemVerilog</strong> — language semantics, bus protocols, and clean synthesizable design.</li>
+					<li><strong>FPGA &amp; ASIC Design</strong> — reset architecture, timing closure, and hardware/software boundaries.</li>
+					<li><strong>Error-Correcting Codes &amp; Links</strong> — finite fields, Hamming/BCH codes, and line coding such as 8b/10b.</li>
+					<li><strong>Hardware Tooling</strong> — building small, version-control-friendly generators like <a href="/projects/bus-generator/">Bus Generator</a>.</li>
+				</ul>
+
+				<h2>Links &amp; Contact</h2>
+				<ul>
+					<li>GitHub: <a href="https://github.com/kele14x">github.com/kele14x</a></li>
+					<li>Blog source &amp; Discussions: <a href="https://github.com/kele14x/my-blog">github.com/kele14x/my-blog</a></li>
+					<li>RSS feeds: <a href="/rss.xml">English RSS</a> · <a href="/rss-zh.xml">中文 RSS</a></li>
+				</ul>
+			</div>
+		</main>
+		<Footer />
+	</body>
+</html>

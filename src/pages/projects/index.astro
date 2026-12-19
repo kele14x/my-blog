@@ -9,11 +9,18 @@ import ProjectList from '../../components/ProjectList.astro';
 <html lang="en">
 	<head>
 		<BaseHead title="Projects" description="Open-source projects by kele14." />
+		<style>
+			.intro {
+				margin: 0 0 1.5rem 0;
+				color: rgb(var(--gray));
+			}
+		</style>
 	</head>
 	<body>
 		<Header />
 		<main>
-			<h1 class="sr-only">Projects</h1>
+			<h1>Projects</h1>
+			<p class="intro">Open-source hardware and EDA tooling projects.</p>
 			<ProjectList />
 		</main>
 		<Footer />

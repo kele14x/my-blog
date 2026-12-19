@@ -4,6 +4,7 @@ description: 'Starting from how UART and SPI stay in sync, see why high-speed se
 pubDate: '2026-11-20'
 lang: 'en'
 translationKey: '8b10b-encoding'
+tags: ['RTL', 'FPGA']
 ---
 
 ## Starting with UART and SPI

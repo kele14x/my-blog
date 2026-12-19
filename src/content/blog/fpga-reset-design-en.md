@@ -4,6 +4,7 @@ description: 'Compare reset design in FPGAs and ASICs, from synchronization and 
 pubDate: '2026-11-23'
 lang: 'en'
 translationKey: 'fpga-reset-design'
+tags: ['FPGA', 'RTL']
 ---
 
 Should an FPGA or ASIC design use synchronous or asynchronous reset? In FPGA circles, the quick rule of thumb is by vendor: Xilinx recommends synchronous reset, Altera recommends asynchronous reset. For ASICs, you often hear that an asynchronous-reset flip-flop uses fewer transistors than a synchronous-reset one.

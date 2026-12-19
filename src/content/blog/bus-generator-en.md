@@ -4,6 +4,7 @@ description: 'The motivation behind Bus Generator, its SystemRDL-to-Verilog/C-he
 pubDate: '2026-12-05'
 lang: 'en'
 translationKey: 'bus-generator'
+tags: ['RTL', 'FPGA', 'Tooling']
 ---
 
 In FPGA and ASIC development, you almost always need a control and status register (CSR) block to talk to upper-layer software. Writing CSR `.v` files by hand is tedious, error-prone, and low on signal-to-noise ratio when you go back to read them. You also cannot expect software engineers to read raw Verilog, so you end up writing separate docs for them to translate into C headers. Once an offset or bit width changes, the Verilog address decode, firmware C macros, and testbench all have to be updated in lockstep—miss one place and you are in for a debugging session.

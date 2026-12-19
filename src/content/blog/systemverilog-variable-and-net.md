@@ -4,6 +4,7 @@ description: 'SystemVerilog 如何把「数据对象」与「数据类型」分�
 pubDate: '2026-11-23'
 lang: 'zh-Hans'
 translationKey: 'systemverilog-variable-and-net'
+tags: ['RTL']
 ---
 
 ## Verilog

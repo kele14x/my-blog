@@ -4,6 +4,7 @@ description: '从 UART、SPI 如何同步讲起，理解高速串行链路为什
 pubDate: '2026-11-20'
 lang: 'zh-Hans'
 translationKey: '8b10b-encoding'
+tags: ['RTL', 'FPGA']
 ---
 
 ## 从 UART、SPI 说起

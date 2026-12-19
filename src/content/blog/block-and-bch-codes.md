@@ -4,6 +4,7 @@ description: '把分组码放进有限域的框架：汉明距离与纠错能力
 pubDate: '2026-11-26'
 lang: 'zh-Hans'
 translationKey: 'block-and-bch-codes'
+tags: ['ECC']
 ---
 
 前两篇里，我们在[FEC 入门](/blog/fec-introduction/)用异或方程构造了汉明 (7, 4) 码，又在[有限域](/blog/field-and-finite-field/)里补了域和多项式的基础。这篇把两头接起来：先把分组码放进有限域的框架，顺着线性码、多项式码、循环码一路加上约束，最后完整走一遍 BCH 码的构造和译码。

@@ -4,6 +4,7 @@ description: 'How SystemVerilog separates a data object from a data type, and ho
 pubDate: '2026-11-23'
 lang: 'en'
 translationKey: 'systemverilog-variable-and-net'
+tags: ['RTL']
 ---
 
 ## Verilog

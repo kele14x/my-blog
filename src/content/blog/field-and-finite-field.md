@@ -4,6 +4,7 @@ description: '关于域与有限域的笔记：素域、扩域、本原元素与
 pubDate: '2026-11-25'
 lang: 'zh-Hans'
 translationKey: 'field-and-finite-field'
+tags: ['ECC']
 ---
 
 在[上一篇 FEC 入门文章](/blog/fec-introduction/)中，我们用异或方程构造了汉明码：计算几个校验位，求出伴随式，就能定位一个比特的错误。但如果你继续翻编码/纠错相关的书时，域、多项式、根这些概念就开始频繁出现。纠正几个错误，怎么突然需要这么多代数知识了？

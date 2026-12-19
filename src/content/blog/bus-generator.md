@@ -4,6 +4,7 @@ description: '介绍 Bus Generator 的设计初衷、SystemRDL 到 Verilog/C 头
 pubDate: '2026-12-05'
 lang: 'zh-Hans'
 translationKey: 'bus-generator'
+tags: ['RTL', 'FPGA', 'Tooling']
 ---
 
 在 FPGA 和 ASIC 开发里，很多时候都需要一个控制与状态寄存器（CSR）模块，作为硬件和上层软件的接口。手写 CSR 的 `.v` 文件是个苦力活儿，容易出错不说，代码读起来信息密度还很低。另外你不可能让软件工程师直接去啃 `.v` 代码，所以还得另外写文档，让他们照着翻译成 C 头文件。一旦改了寄存器偏移量或位宽，Verilog 里的地址译码、固件侧的 C 宏定义、验证用的 testbench 都得跟着同步改，只要漏掉一处，就得花时间排查。

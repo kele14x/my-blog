@@ -16,7 +16,7 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	headings: MarkdownHeading[];
 };
 
-const { title, description, pubDate, updatedDate, heroImage, postId, translationKey, lang, translations, headings } = Astro.props;
+const { title, description, pubDate, updatedDate, heroImage, postId, translationKey, lang, translations, headings, tags = [] } = Astro.props;
 const isZh = lang.startsWith('zh');
 // Search engines need a fallback for readers whose language matches neither
 // version; English is the wider audience, so it is the default.
@@ -108,6 +108,29 @@ const defaultHref = (translations.find((translation) => translation.lang === 'en
 				color: rgb(var(--gray-dark));
 				text-decoration: none;
 			}
+			.article-tags {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.4rem;
+				margin: 0.75rem 0 1rem;
+			}
+			.article-tag {
+				display: inline-block;
+				padding: 0.2em 0.6em;
+				font-size: 0.75em;
+				font-weight: 600;
+				line-height: 1.3;
+				text-decoration: none;
+				border: 1px solid var(--line);
+				border-radius: 6px;
+				background: var(--surface);
+				color: rgb(var(--gray-dark));
+			}
+			.article-tag:hover {
+				color: var(--accent);
+				border-color: var(--accent);
+			}
 		</style>
 	</head>
 
@@ -143,6 +166,15 @@ const defaultHref = (translations.find((translation) => translation.lang === 'en
 									</a>
 								))}
 							</nav>
+						)}
+						{tags.length > 0 && (
+							<div class="article-tags" aria-label={isZh ? '文章标签' : 'Article tags'}>
+								{tags.map((tag) => (
+									<a class="article-tag" href={`/blog/?tag=${encodeURIComponent(tag)}`}>
+										{tag}
+									</a>
+								))}
+							</div>
 						)}
 						<hr />
 					</div>

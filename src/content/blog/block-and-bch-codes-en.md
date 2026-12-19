@@ -4,6 +4,7 @@ description: 'Putting block codes into the finite-field framework: Hamming dista
 pubDate: '2026-11-26'
 lang: 'en'
 translationKey: 'block-and-bch-codes'
+tags: ['ECC']
 ---
 
 In the previous two posts, we built the Hamming (7, 4) code from XOR equations in [FEC Basics](/blog/fec-introduction-en/), and covered fields and polynomials in [Finite Fields](/blog/field-and-finite-field-en/). This post ties them together: we put block codes into the finite-field framework, add constraints step by step through linear, polynomial, and cyclic codes, and walk all the way through constructing and decoding BCH codes.

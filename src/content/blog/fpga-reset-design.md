@@ -4,6 +4,7 @@ description: '比较 FPGA 与 ASIC 的复位设计，从同步方式和恢复/�
 pubDate: '2026-11-23'
 lang: 'zh-Hans'
 translationKey: 'fpga-reset-design'
+tags: ['FPGA', 'RTL']
 ---
 
 FPGA 或 ASIC 设计应该用同步复位还是异步复位？在 FPGA 圈子里，常见的速记口诀是按厂商分：Xilinx 推荐同步复位，Altera 推荐异步复位。聊到 ASIC，又常听人说异步复位寄存器比同步复位更省晶体管。

@@ -4,6 +4,7 @@ description: 'Notes on fields and finite fields: prime fields, extension fields,
 pubDate: '2026-11-25'
 lang: 'en'
 translationKey: 'field-and-finite-field'
+tags: ['ECC']
 ---
 
 In the [previous article on FEC](/blog/fec-introduction-en/), we built Hamming codes using XOR equations: calculate some parity bits, form a syndrome, and locate a single-bit error. But if you keep reading books on coding and error correction, fields, polynomials, and roots start appearing everywhere. Why does correcting errors suddenly involve all this algebra?

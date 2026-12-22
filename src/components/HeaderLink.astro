@@ -1,9 +1,9 @@
 ---
 import type { HTMLAttributes } from 'astro/types';
 
-type Props = HTMLAttributes<'a'>;
+type Props = HTMLAttributes<'a'> & { labelZh: string };
 
-const { href, class: className, ...props } = Astro.props;
+const { href, class: className, labelZh, ...props } = Astro.props;
 const pathname = Astro.url.pathname.replace(import.meta.env.BASE_URL, '');
 const subpath = pathname.match(/[^\/]+/g);
 const isActive = href === pathname || href === '/' + (subpath?.[0] || '');
@@ -11,7 +11,8 @@ const label = await Astro.slots.render('default');
 ---
 
 <a href={href} class:list={[className, { active: isActive }]} {...props}>
-	<span data-text={label}><slot /></span>
+	<span data-text={label} data-ui-lang="en" lang="en"><slot /></span>
+	<span data-text={labelZh} data-ui-lang="zh" lang="zh-Hans">{labelZh}</span>
 </a>
 <style>
 	a {

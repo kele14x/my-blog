@@ -36,12 +36,6 @@ const recentPosts = groupBlogPosts(await getCollection('blog')).slice(0, 4);
 			section[aria-labelledby='home-blog'] li + li {
 				margin-top: 0.5rem;
 			}
-			.secondary-link {
-				color: rgb(var(--gray));
-			}
-			.secondary-link:hover {
-				color: var(--accent);
-			}
 			.recent-date {
 				color: rgb(var(--gray));
 				font-size: 0.875em;
@@ -54,45 +48,40 @@ const recentPosts = groupBlogPosts(await getCollection('blog')).slice(0, 4);
 	</head>
 	<body>
 		<Header />
-		<main>
+		<main data-title-zh="首页">
 			<div class="hero">
-				<h1>Hardware, RTL &amp; Coding Notes</h1>
+				<h1>
+					<span data-ui-lang="en" lang="en">Hardware, RTL &amp; Coding Notes</span>
+					<span data-ui-lang="zh" lang="zh-Hans">硬件、RTL 与编程笔记</span>
+				</h1>
 				<p class="tagline">
-					Bilingual articles on digital design, FPGA/ASIC architecture, error-correcting codes, and
-					open-source hardware tooling.
+					<span data-ui-lang="en" lang="en">Bilingual articles on digital design, FPGA/ASIC architecture, error-correcting codes, and open-source hardware tooling.</span>
+					<span data-ui-lang="zh" lang="zh-Hans">关于数字设计、FPGA/ASIC 架构、纠错码与开源硬件工具的双语文章。</span>
 				</p>
 			</div>
 			<section aria-labelledby="home-projects">
-				<h2 id="home-projects">Projects</h2>
+				<h2 id="home-projects"><span data-ui-lang="en" lang="en">Projects</span><span data-ui-lang="zh" lang="zh-Hans">项目</span></h2>
 				<ProjectList />
 			</section>
 			<section aria-labelledby="home-blog">
-				<h2 id="home-blog">Recent Posts</h2>
+				<h2 id="home-blog"><span data-ui-lang="en" lang="en">Recent Posts</span><span data-ui-lang="zh" lang="zh-Hans">近期文章</span></h2>
 				<ul>
 					{recentPosts.map(({ base, translations }) => {
-						const ordered = translations.toSorted((a, b) =>
-							a.data.lang.startsWith('zh') === b.data.lang.startsWith('zh')
-								? 0
-								: a.data.lang.startsWith('zh')
-									? -1
-									: 1,
-						);
+						const variants = [
+							translations.find(({ data }) => data.lang === 'en'),
+							translations.find(({ data }) => data.lang === 'zh-Hans'),
+						].filter((translation) => translation !== undefined);
 						return (
 							<li>
-								{ordered.map((translation, index) => (
-									<Fragment>
-										{index > 0 && ' / '}
-										<a
-											class:list={[{ 'secondary-link': translation.data.lang === 'en' }]}
-											href={`/blog/${translation.id}/`}
-											lang={translation.data.lang}
-											hreflang={translation.data.lang}
-										>
-											{translation.data.title}
-										</a>
-									</Fragment>
+								{variants.map(({ id, data }) => (
+									<a
+										href={`/blog/${id}/`}
+										lang={data.lang}
+										hreflang={data.lang}
+										data-ui-lang={variants.length > 1 ? (data.lang === 'en' ? 'en' : 'zh') : undefined}
+									>{data.title}</a>
 								))}
-								<span class="recent-date">
+								<span class="recent-date" data-ui-date>
 									{' · '}
 									<FormattedDate date={base.data.pubDate} />
 								</span>
@@ -100,7 +89,7 @@ const recentPosts = groupBlogPosts(await getCollection('blog')).slice(0, 4);
 						);
 					})}
 				</ul>
-				<p class="all-posts"><a href="/blog/">All posts →</a></p>
+				<p class="all-posts"><a href="/blog/"><span data-ui-lang="en" lang="en">All posts →</span><span data-ui-lang="zh" lang="zh-Hans">全部文章 →</span></a></p>
 			</section>
 		</main>
 		<Footer />

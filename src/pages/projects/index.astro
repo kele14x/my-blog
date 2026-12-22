@@ -18,9 +18,15 @@ import ProjectList from '../../components/ProjectList.astro';
 	</head>
 	<body>
 		<Header />
-		<main>
-			<h1>Projects</h1>
-			<p class="intro">Open-source hardware and EDA tooling projects.</p>
+		<main data-title-zh="项目">
+			<h1>
+				<span data-ui-lang="en" lang="en">Projects</span>
+				<span data-ui-lang="zh" lang="zh-CN">项目</span>
+			</h1>
+			<p class="intro">
+				<span data-ui-lang="en" lang="en">Open-source hardware and EDA tooling projects.</span>
+				<span data-ui-lang="zh" lang="zh-CN">开源硬件与电子设计自动化（EDA）工具项目。</span>
+			</p>
 			<ProjectList />
 		</main>
 		<Footer />

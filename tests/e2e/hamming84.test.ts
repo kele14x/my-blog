@@ -944,7 +944,8 @@ for (const locale of locales) {
 			expect(dark.controlForeground).not.toBe(dark.controlBackground);
 			await expectOutput(demo, DEFAULT_CODEWORD_FROM_ARTICLE, DEFAULT_DATA, locale.match, 3);
 			await expectMemory(demo, '10100001', [3]);
-			await page.locator('#theme-toggle').click();
+			await page.locator('#settings-toggle').click();
+			await page.locator('#site-settings input[name="theme"][value="light"]').check();
 			await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 			await expect.poll(() => appearance(demo)).toEqual(light);
 			await expectOutput(demo, DEFAULT_CODEWORD_FROM_ARTICLE, DEFAULT_DATA, locale.match, 3);

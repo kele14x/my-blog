@@ -24,7 +24,7 @@ const isZh = lang.startsWith('zh');
 const defaultHref = (translations.find((translation) => translation.lang === 'en') ?? translations[0])?.href;
 ---
 
-<html lang={lang}>
+<html lang={lang} data-article>
 	<head>
 		<BaseHead
 			title={title}

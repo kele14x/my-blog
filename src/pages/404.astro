@@ -15,11 +15,27 @@ import Header from '../components/Header.astro';
 	</head>
 	<body>
 		<Header />
-		<main>
-			<h1>404 — Page not found</h1>
-			<p>The page you requested does not exist or may have been moved.</p>
-			<p><a href="/">Go to the homepage</a></p>
-			<p><a href="/blog">Browse the blog</a></p>
+		<main data-title-zh="404 — 找不到页面">
+			<h1>
+				<span data-ui-lang="en" lang="en">404 — Page not found</span>
+				<span data-ui-lang="zh" lang="zh-CN">404 — 找不到页面</span>
+			</h1>
+			<p>
+				<span data-ui-lang="en" lang="en">The page you requested does not exist or may have been moved.</span>
+				<span data-ui-lang="zh" lang="zh-CN">你访问的页面不存在，或可能已移至其他位置。</span>
+			</p>
+			<p>
+				<a href="/">
+					<span data-ui-lang="en" lang="en">Go to the homepage</span>
+					<span data-ui-lang="zh" lang="zh-CN">返回首页</span>
+				</a>
+			</p>
+			<p>
+				<a href="/blog">
+					<span data-ui-lang="en" lang="en">Browse the blog</span>
+					<span data-ui-lang="zh" lang="zh-CN">浏览博客</span>
+				</a>
+			</p>
 		</main>
 		<Footer />
 	</body>

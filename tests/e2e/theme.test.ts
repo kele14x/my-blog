@@ -1,11 +1,15 @@
 import { expect, test } from '@playwright/test';
 
-const TOGGLE = '#theme-toggle';
+const SETTINGS = '#settings-toggle';
 const LIGHT_BG = 'rgb(251, 240, 226)';
 const DARK_BG = 'rgb(42, 32, 56)';
 /* Footer sits on the card surface (--surface), not on the page canvas. */
 const LIGHT_SURFACE = 'rgb(246, 227, 205)';
 const DARK_SURFACE = 'rgb(53, 42, 71)';
+
+function themeOption(page: import('@playwright/test').Page, theme: 'light' | 'dark' | 'system') {
+	return page.locator(`#site-settings input[name="theme"][value="${theme}"]`);
+}
 
 /** background-color of <body> resolved by the browser. */
 async function bodyBackground(page: import('@playwright/test').Page) {
@@ -59,32 +63,50 @@ test.describe('auto selection on load', () => {
 	});
 });
 
-test.describe('manual toggle', () => {
-	test('flips between light and dark', async ({ page }) => {
+test.describe('theme settings', () => {
+	test('applies and stores light and dark choices without closing settings', async ({ page }) => {
 		await page.emulateMedia({ colorScheme: 'dark' });
 		await page.goto('/');
-		const toggle = page.locator(TOGGLE);
+		await page.locator(SETTINGS).click();
+		await expect(themeOption(page, 'system')).toBeChecked();
 
-		await toggle.click(); // dark -> light
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-		expect(await bodyBackground(page)).toBe(LIGHT_BG);
-		expect(await page.evaluate(() => sessionStorage.getItem('theme'))).toBe('light');
-
-		await toggle.click(); // light -> dark
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-		expect(await bodyBackground(page)).toBe(DARK_BG);
-		expect(await page.evaluate(() => sessionStorage.getItem('theme'))).toBe('dark');
-
-		await toggle.click(); // dark -> light again
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-		expect(await bodyBackground(page)).toBe(LIGHT_BG);
-		expect(await page.evaluate(() => sessionStorage.getItem('theme'))).toBe('light');
+		for (const theme of ['light', 'dark', 'light'] as const) {
+			await themeOption(page, theme).check();
+			await expectTheme(page, theme);
+			expect(await page.evaluate(() => sessionStorage.getItem('theme'))).toBe(theme);
+			await expect(page.locator('#site-settings')).toBeVisible();
+		}
 	});
 
-	test('keeps the dark canvas and icon on navigation before the toggle initializes', async ({ page }) => {
+	test('reselecting System uses the current preference and follows later changes across navigation', async ({ page }) => {
+		await page.emulateMedia({ colorScheme: 'dark' });
+		await page.goto('/');
+		await expectTheme(page, 'dark');
+		await page.locator(SETTINGS).click();
+		await themeOption(page, 'dark').check();
+		await changeSystemTheme(page, 'light');
+		await expectTheme(page, 'dark');
+
+		await themeOption(page, 'system').check();
+		await expectTheme(page, 'light');
+		await changeSystemTheme(page, 'dark');
+		await expectTheme(page, 'dark');
+
+		await page.keyboard.press('Escape');
+		await page.getByRole('link', { name: 'Blog', exact: true }).click();
+		await expect(page).toHaveURL(/\/blog\/?$/);
+		await expectTheme(page, 'dark');
+		await changeSystemTheme(page, 'light');
+		await expectTheme(page, 'light');
+		await page.locator(SETTINGS).click();
+		await expect(themeOption(page, 'system')).toBeChecked();
+	});
+
+	test('keeps the dark canvas on navigation before settings initialize', async ({ page }) => {
 		await page.emulateMedia({ colorScheme: 'light' });
 		await page.goto('/');
-		await page.locator(TOGGLE).click();
+		await page.locator(SETTINGS).click();
+		await themeOption(page, 'dark').check();
 		await expectTheme(page, 'dark');
 
 		// Skip deferred modules on the destination, but keep the inline head bootstrap.
@@ -109,10 +131,6 @@ test.describe('manual toggle', () => {
 		}
 
 		await expectTheme(page, 'dark');
-		const toggle = page.locator(TOGGLE);
-		await expect(toggle).toHaveAttribute('aria-label', 'Switch theme'); // Module did not run.
-		await expect(toggle.locator('.icon-light')).toBeVisible();
-		await expect(toggle.locator('.icon-dark')).toBeHidden();
 	});
 
 	for (const theme of ['light', 'dark'] as const) {
@@ -121,7 +139,8 @@ test.describe('manual toggle', () => {
 		test(`${theme} choice survives reloads and ignores later system changes`, async ({ page }) => {
 			await page.emulateMedia({ colorScheme: system });
 			await page.goto('/');
-			await page.locator(TOGGLE).click();
+			await page.locator(SETTINGS).click();
+			await themeOption(page, theme).check();
 			expect(await page.evaluate(() => sessionStorage.getItem('theme'))).toBe(theme);
 
 			for (const reload of [false, true]) {
@@ -132,13 +151,17 @@ test.describe('manual toggle', () => {
 				await expectTheme(page, theme);
 				expect(await page.evaluate(() => sessionStorage.getItem('theme'))).toBe(theme);
 			}
+			await page.locator(SETTINGS).click();
+			await expect(themeOption(page, theme)).toBeChecked();
 		});
 
 		test(`${theme} choice survives internal navigation and back/forward`, async ({ page }) => {
 			await page.emulateMedia({ colorScheme: system });
 			await page.goto('/');
-			await page.locator(TOGGLE).click();
+			await page.locator(SETTINGS).click();
+			await themeOption(page, theme).check();
 			await expectTheme(page, theme);
+			await page.keyboard.press('Escape');
 
 			await page.getByRole('link', { name: 'Blog', exact: true }).click();
 			await expect(page).toHaveURL(/\/blog\/?$/);
@@ -157,7 +180,8 @@ test.describe('manual toggle', () => {
 		test(`${theme} choice is session-only; fresh tabs and contexts follow the system`, async ({ page, context, browser, baseURL }) => {
 			await page.emulateMedia({ colorScheme: system });
 			await page.goto('/');
-			await page.locator(TOGGLE).click();
+			await page.locator(SETTINGS).click();
+			await themeOption(page, theme).check();
 			await expectTheme(page, theme);
 
 			const storage = await page.evaluate(() => ({
@@ -189,7 +213,7 @@ test.describe('manual toggle', () => {
 });
 
 test.describe('session storage boundaries', () => {
-	test('blocked storage still allows in-page toggles but cannot persist across reloads', async ({ page }) => {
+	test('blocked storage still allows in-page theme changes but cannot persist across reloads', async ({ page }) => {
 		await page.addInitScript(() => {
 			Object.defineProperty(window, 'sessionStorage', {
 				get() {
@@ -200,8 +224,9 @@ test.describe('session storage boundaries', () => {
 		await page.emulateMedia({ colorScheme: 'dark' });
 		await page.goto('/');
 		await expectTheme(page, 'dark');
+		await page.locator(SETTINGS).click();
 		for (const theme of ['light', 'dark', 'light'] as const) {
-			await page.locator(TOGGLE).click();
+			await themeOption(page, theme).check();
 			await expectTheme(page, theme);
 		}
 		await changeSystemTheme(page, 'light');
@@ -218,7 +243,8 @@ test.describe('session storage boundaries', () => {
 		await expectTheme(page, 'dark');
 		await changeSystemTheme(page, 'light');
 		await expectTheme(page, 'light');
-		await page.locator(TOGGLE).click();
+		await page.locator(SETTINGS).click();
+		await themeOption(page, 'dark').check();
 		await expectTheme(page, 'dark');
 		expect(await page.evaluate(() => sessionStorage.getItem('theme'))).toBe('dark');
 	});
@@ -231,9 +257,10 @@ test.describe('navbar divider', () => {
 			await page.goto('/');
 			const header = page.locator('header');
 			const themes = [system, system === 'dark' ? 'light' : 'dark', system] as const;
+			await page.locator(SETTINGS).click();
 
 			for (const [index, theme] of themes.entries()) {
-				if (index > 0) await page.locator(TOGGLE).click();
+				if (index > 0) await themeOption(page, theme).check();
 				await expectTheme(page, theme);
 				await expect(header).toHaveCSS('box-shadow', 'none');
 				await expect(header).toHaveCSS('border-bottom',
@@ -252,9 +279,6 @@ test.describe('navbar divider', () => {
 				await expect(page.locator('header')).toHaveCSS('box-shadow', 'none');
 				await expect(page.locator('header')).toHaveCSS('border-bottom',
 					system === 'dark' ? '2px solid rgb(127, 106, 156)' : '2px solid rgb(43, 22, 38)');
-				const toggle = page.locator(TOGGLE);
-				await expect(toggle.locator(system === 'dark' ? '.icon-light' : '.icon-dark')).toBeVisible();
-				await expect(toggle.locator(system === 'dark' ? '.icon-dark' : '.icon-light')).toBeHidden();
 			});
 		}
 	});
@@ -265,9 +289,10 @@ test.describe('solid page backgrounds', () => {
 		test(`body and footer stay solid across theme changes on ${path}`, async ({ page }) => {
 			await page.emulateMedia({ colorScheme: 'dark' });
 			await page.goto(path);
+			await page.locator(SETTINGS).click();
 
 			for (const [index, theme] of (['dark', 'light', 'dark'] as const).entries()) {
-				if (index > 0) await page.locator(TOGGLE).click();
+				if (index > 0) await themeOption(page, theme).check();
 				const expected = {
 					body: theme === 'dark' ? DARK_BG : LIGHT_BG,
 					footer: theme === 'dark' ? DARK_SURFACE : LIGHT_SURFACE,
@@ -305,7 +330,10 @@ test('section numbers stay dimmer than the heading text in both themes', async (
 		['light', 'rgb(43, 22, 38)', 'rgb(125, 54, 26)'],
 		['dark', 'rgb(243, 227, 211)', 'rgb(240, 165, 140)'],
 	] as const) {
-		if (theme === 'dark') await page.locator(TOGGLE).click();
+		if (theme === 'dark') {
+			await page.locator(SETTINGS).click();
+			await themeOption(page, theme).check();
+		}
 		await expectTheme(page, theme);
 		await expect(section).toHaveCSS('color', headingColor);
 		await expect(number).toHaveCSS('color', numberColor);

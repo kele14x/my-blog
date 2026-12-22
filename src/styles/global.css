@@ -109,6 +109,10 @@
 :root[data-font='serif'] {
 	--font-body: var(--font-serif);
 }
+:root:not([data-site-lang='zh']) [data-ui-lang='zh'],
+:root[data-site-lang='zh'] [data-ui-lang='en'] {
+	display: none !important;
+}
 body {
 	font-family: var(--font-body);
 	margin: 0;

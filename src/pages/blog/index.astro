@@ -8,7 +8,14 @@ import Header from '../../components/Header.astro';
 import { SITE_DESCRIPTION } from '../../consts';
 import { groupBlogPosts } from '../../lib/blog-groups';
 
-const posts = groupBlogPosts(await getCollection('blog'));
+const posts = groupBlogPosts(await getCollection('blog')).map(({ base, translations, tags }) => ({
+	base,
+	tags,
+	variants: [
+		translations.find(({ data }) => data.lang === 'en'),
+		translations.find(({ data }) => data.lang === 'zh-Hans'),
+	].filter((translation) => translation !== undefined),
+}));
 const PREFERRED_TAG_ORDER = ['RTL', 'FPGA', 'ECC', 'Tooling', 'Puzzle'];
 const presentTags = new Set(posts.flatMap((post) => post.tags));
 const orderedTags = [
@@ -98,14 +105,10 @@ const orderedTags = [
 				transition: 0.2s ease;
 			}
 			ul li img {
+				display: block;
 				margin-bottom: 0.5rem;
 				border-radius: 12px;
 			}
-			/* Both language versions are listed, each linking to its own page, so
-			   the index never shows a title in a language the reader cannot use.
-			   Each version carries its own description. The English block leads the
-			   entry but stays quieter than the Chinese one, which keeps the
-			   primary style. */
 			.title {
 				margin: 0;
 				font-size: 1.125em;
@@ -121,23 +124,6 @@ const orderedTags = [
 				margin: 0.25rem 0 0;
 				color: rgb(var(--gray-dark));
 				line-height: 1.5;
-			}
-			.title.secondary {
-				font-size: 0.9375em;
-			}
-			.title.secondary a {
-				color: rgb(var(--gray));
-			}
-			.title.secondary a:hover {
-				color: var(--accent);
-			}
-			.description.secondary {
-				font-size: 0.875em;
-				color: rgb(var(--gray));
-			}
-			/* Space between the English block and the Chinese block. */
-			.description + .title {
-				margin-top: 0.75rem;
 			}
 			.post-meta {
 				display: flex;
@@ -162,12 +148,16 @@ const orderedTags = [
 	</head>
 	<body>
 		<Header />
-		<main>
-			<h1>Blog</h1>
+		<main data-title-zh="博客">
+			<h1><span data-ui-lang="en" lang="en">Blog</span><span data-ui-lang="zh" lang="zh-Hans">博客</span></h1>
 			{orderedTags.length > 0 && (
-				<div class="tag-filters" role="group" aria-label="Filter posts by topic">
+				<div class="tag-filters" role="group" aria-labelledby="tag-filter-label">
+					<span id="tag-filter-label" class="sr-only">
+						<span data-ui-lang="en" lang="en">Filter posts by topic</span>
+						<span data-ui-lang="zh" lang="zh-Hans">按主题筛选文章</span>
+					</span>
 					<button type="button" class="tag-filter" data-tag="" aria-pressed="true">
-						All
+						<span data-ui-lang="en" lang="en">All</span><span data-ui-lang="zh" lang="zh-Hans">全部</span>
 					</button>
 					{orderedTags.map((tag) => (
 						<button type="button" class="tag-filter" data-tag={tag} aria-pressed="false">
@@ -178,31 +168,25 @@ const orderedTags = [
 			)}
 			<section>
 				<ul>
-					{posts.map(({ base, translations, tags }) => (
+					{posts.map(({ base, variants, tags }) => (
 						<li data-tags={tags.join(',')}>
-							{base.data.heroImage && (
-								<a href={`/blog/${base.id}/`}>
-									<Image width={720} height={360} src={base.data.heroImage} alt="" />
-								</a>
-							)}
-							{translations.map((translation) => (
-								<Fragment>
-									<h2
-										class:list={['title', { secondary: translation.data.lang === 'en' }]}
-										lang={translation.data.lang}
-									>
-										<a href={`/blog/${translation.id}/`} hreflang={translation.data.lang}>{translation.data.title}</a>
-									</h2>
-									<p
-										class:list={['description', { secondary: translation.data.lang === 'en' }]}
-										lang={translation.data.lang}
-									>
-										{translation.data.description}
-									</p>
-								</Fragment>
-							))}
+							{variants.map(({ id, data }) => {
+								const locale = data.lang === 'en' ? 'en' : 'zh';
+								const heroImage = data.heroImage ?? base.data.heroImage;
+								return (
+									<div lang={data.lang} data-ui-lang={variants.length > 1 ? locale : undefined}>
+										<h2 class="title">
+											<a href={`/blog/${id}/`} hreflang={data.lang}>
+												{heroImage && <Image width={720} height={360} src={heroImage} alt="" />}
+												{data.title}
+											</a>
+										</h2>
+										<p class="description">{data.description}</p>
+									</div>
+								);
+							})}
 							<div class="post-meta">
-								<p class="date">
+								<p class="date" data-ui-date>
 									<FormattedDate date={base.data.pubDate} />
 								</p>
 								{tags.length > 0 && (

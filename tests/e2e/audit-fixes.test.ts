@@ -59,19 +59,42 @@ test('Bus Generator diagrams have expanded viewBox, captions, and lightbox zoom'
 	await expect(dialog).toBeHidden();
 });
 
-test('blog posts keep a consistent English shell while localizing article chrome', async ({ page }) => {
+test('blog posts default to the English shell while localizing article chrome', async ({ page }) => {
 	await page.goto('/blog/bus-generator/');
-	await expect(page.locator('header .internal-links a')).toHaveText(['Home', 'Projects', 'Blog', 'About']);
-	await expect(page.locator('footer')).toContainText('Kele. All rights reserved.');
-	await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', /Switch to (light|dark) theme/);
-	await expect(page.locator('#font-toggle')).toHaveAttribute('aria-label', /Switch to (sans-serif|serif) font/);
+	await expect(page.locator('header .internal-links a')).toHaveText(['Home', 'Projects', 'Blog', 'About'], { useInnerText: true });
+	await expect(page.locator('footer')).toContainText('Kele. All rights reserved.', { useInnerText: true });
+	await expect(page.locator('#settings-toggle')).toHaveAccessibleName('Settings');
 	await expect(page.locator('nav.toc h2')).toHaveText('目录');
 
 	await page.goto('/blog/bus-generator-en/');
-	await expect(page.locator('header .internal-links a')).toHaveText(['Home', 'Projects', 'Blog', 'About']);
-	await expect(page.locator('footer')).toContainText('Kele. All rights reserved.');
-	await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', /Switch to (light|dark) theme/);
-	await expect(page.locator('#font-toggle')).toHaveAttribute('aria-label', /Switch to (sans-serif|serif) font/);
+	await expect(page.locator('header .internal-links a')).toHaveText(['Home', 'Projects', 'Blog', 'About'], { useInnerText: true });
+	await expect(page.locator('footer')).toContainText('Kele. All rights reserved.', { useInnerText: true });
+	await expect(page.locator('#settings-toggle')).toHaveAccessibleName('Settings');
+	await expect(page.locator('nav.toc h2')).toHaveText('On this page');
+});
+
+test('settings language radios navigate between article translations and carry the choice to the blog index', async ({ page }) => {
+	await page.goto('/blog/bus-generator-en/');
+	const settings = page.locator('#site-settings');
+	const root = page.locator('html');
+	await page.locator('#settings-toggle').click();
+	await settings.getByRole('radio', { name: '中文', exact: true }).click();
+	await expect(page).toHaveURL('/blog/bus-generator/');
+	await expect(root).toHaveAttribute('lang', 'zh-Hans');
+	await expect(root).toHaveAttribute('data-site-lang', 'zh');
+	await expect(page.locator('nav.toc h2')).toHaveText('目录');
+
+	await page.locator('header .internal-links').getByRole('link', { name: '博客', exact: true }).click();
+	await expect(page).toHaveURL(/\/blog\/?$/);
+	await expect(root).toHaveAttribute('data-site-lang', 'zh');
+
+	await page.goto('/blog/bus-generator/');
+	await page.getByRole('button', { name: '设置', exact: true }).click();
+	await expect(settings.getByRole('radio', { name: '中文', exact: true })).toBeChecked();
+	await settings.getByRole('radio', { name: 'English', exact: true }).click();
+	await expect(page).toHaveURL('/blog/bus-generator-en/');
+	await expect(root).toHaveAttribute('lang', 'en');
+	await expect(root).toHaveAttribute('data-site-lang', 'en');
 	await expect(page.locator('nav.toc h2')).toHaveText('On this page');
 });
 
@@ -98,7 +121,7 @@ test('About page is reachable from navigation and shows GitHub link', async ({ p
 	await page.goto('/');
 	await page.getByRole('navigation').getByRole('link', { name: 'About', exact: true }).click();
 	await expect(page).toHaveURL(/\/about\/?$/);
-	await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('About');
+	await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('About', { useInnerText: true });
 	await expect(page.locator('main a[href="https://github.com/kele14x"]')).toBeVisible();
 });
 

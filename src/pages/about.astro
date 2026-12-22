@@ -14,9 +14,12 @@ import Header from '../components/Header.astro';
 	</head>
 	<body>
 		<Header />
-		<main>
-			<h1>About</h1>
-			<div class="prose">
+		<main data-title-zh="关于">
+			<h1>
+				<span data-ui-lang="en" lang="en">About</span>
+				<span data-ui-lang="zh" lang="zh-CN">关于</span>
+			</h1>
+			<div class="prose" data-ui-lang="en" lang="en">
 				<p>
 					Hi, I'm <strong>Kele (可乐 Si)</strong>. <code>kele14.com</code> is my bilingual
 					(Chinese/English) notebook for hardware design, RTL engineering, error-correcting codes,
@@ -30,12 +33,33 @@ import Header from '../components/Header.astro';
 					<li><strong>Error-Correcting Codes &amp; Links</strong> — finite fields, Hamming/BCH codes, and line coding such as 8b/10b.</li>
 					<li><strong>Hardware Tooling</strong> — building small, version-control-friendly generators like <a href="/projects/bus-generator/">Bus Generator</a>.</li>
 				</ul>
+			</div>
+			<div class="prose" data-ui-lang="zh" lang="zh-CN">
+				<p>
+					你好，我是 <strong>Kele（可乐 Si）</strong>。<code>kele14.com</code> 是我的中英双语笔记，
+					记录硬件设计、RTL 工程、纠错码和开源工具相关的内容。
+				</p>
 
-				<h2>Links &amp; Contact</h2>
+				<h2>关注方向</h2>
+				<ul>
+					<li><strong>RTL 与 SystemVerilog</strong> — 语言语义、总线协议，以及简洁的可综合设计。</li>
+					<li><strong>FPGA 与 ASIC 设计</strong> — 复位架构、时序收敛，以及软硬件的职责划分。</li>
+					<li><strong>纠错码与通信链路</strong> — 有限域、汉明码、BCH 码，以及 8b/10b 等线路编码。</li>
+					<li><strong>硬件开发工具</strong> — 开发易于纳入版本控制的小型生成器，例如 <a href="/projects/bus-generator/">Bus Generator</a>。</li>
+				</ul>
+			</div>
+			<div class="prose">
+				<h2><span data-ui-lang="en" lang="en">Links &amp; Contact</span><span data-ui-lang="zh" lang="zh-Hans">链接与联系方式</span></h2>
 				<ul>
 					<li>GitHub: <a href="https://github.com/kele14x">github.com/kele14x</a></li>
-					<li>Blog source &amp; Discussions: <a href="https://github.com/kele14x/my-blog">github.com/kele14x/my-blog</a></li>
-					<li>RSS feeds: <a href="/rss.xml">English RSS</a> · <a href="/rss-zh.xml">中文 RSS</a></li>
+					<li>
+						<span data-ui-lang="en" lang="en">Blog source &amp; Discussions:</span><span data-ui-lang="zh" lang="zh-Hans">博客源码与讨论：</span>
+						<a href="https://github.com/kele14x/my-blog">github.com/kele14x/my-blog</a>
+					</li>
+					<li>
+						<span data-ui-lang="en" lang="en">RSS feeds:</span><span data-ui-lang="zh" lang="zh-Hans">RSS 订阅：</span>
+						<a href="/rss.xml"><span data-ui-lang="en" lang="en">English RSS</span><span data-ui-lang="zh" lang="zh-Hans">英文 RSS</span></a> · <a href="/rss-zh.xml" lang="zh-Hans">中文 RSS</a>
+					</li>
 				</ul>
 			</div>
 		</main>

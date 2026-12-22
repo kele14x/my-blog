@@ -14,30 +14,62 @@ const description = 'A Python command-line tool that generates Verilog AXI4-Lite
 	</head>
 	<body>
 		<Header />
-		<main>
+		<main data-title-zh={title}>
 			<h1>{title}</h1>
 			<div class="prose">
 				<p>
-					Bus Generator is a Python command-line tool that turns a SystemRDL (<code>.rdl</code>)
-					register map into a Verilog (<code>.v</code>) control and status register (CSR) block
-					with an AXI4-Lite interface.
+					<span data-ui-lang="en" lang="en">
+						Bus Generator is a Python command-line tool that turns a SystemRDL (<code>.rdl</code>)
+						register map into a Verilog (<code>.v</code>) control and status register (CSR) block
+						with an AXI4-Lite interface.
+					</span>
+					<span data-ui-lang="zh" lang="zh-CN">
+						Bus Generator 是一个 Python 命令行工具，可将 SystemRDL 寄存器映射（<code>.rdl</code>）转换为带有
+						AXI4-Lite 接口的 Verilog 控制与状态寄存器（CSR）模块（<code>.v</code>）。
+					</span>
 				</p>
-				<p><a href="https://github.com/kele14x/bus-generator">View Bus Generator on GitHub</a></p>
+				<p>
+					<a href="https://github.com/kele14x/bus-generator">
+						<span data-ui-lang="en" lang="en">View Bus Generator on GitHub</span>
+						<span data-ui-lang="zh" lang="zh-CN">在 GitHub 上查看 Bus Generator</span>
+					</a>
+				</p>
 
-				<h2>What it generates</h2>
+				<h2>
+					<span data-ui-lang="en" lang="en">What it generates</span>
+					<span data-ui-lang="zh" lang="zh-CN">生成内容</span>
+				</h2>
 				<ul>
-					<li><code>axi4l</code> (default): Verilog RTL for the AXI4-Lite CSR block.</li>
-					<li><code>c_header</code>: a C header for firmware that uses the register map.</li>
-					<li><code>tb_axi4l</code>: a testbench for the generated block.</li>
+					<li>
+						<span data-ui-lang="en" lang="en"><code>axi4l</code> (default): Verilog RTL for the AXI4-Lite CSR block.</span>
+						<span data-ui-lang="zh" lang="zh-CN"><code>axi4l</code>（默认）：AXI4-Lite CSR 模块的 Verilog RTL。</span>
+					</li>
+					<li>
+						<span data-ui-lang="en" lang="en"><code>c_header</code>: a C header for firmware that uses the register map.</span>
+						<span data-ui-lang="zh" lang="zh-CN"><code>c_header</code>：供固件访问寄存器映射的 C 头文件。</span>
+					</li>
+					<li>
+						<span data-ui-lang="en" lang="en"><code>tb_axi4l</code>: a testbench for the generated block.</span>
+						<span data-ui-lang="zh" lang="zh-CN"><code>tb_axi4l</code>：用于验证所生成模块的测试平台。</span>
+					</li>
 				</ul>
 
-				<h2>Quick start</h2>
-				<p>With Python 3.14 and <code>uv</code>, run this from the repository root:</p>
+				<h2>
+					<span data-ui-lang="en" lang="en">Quick start</span>
+					<span data-ui-lang="zh" lang="zh-CN">快速开始</span>
+				</h2>
+				<p>
+					<span data-ui-lang="en" lang="en">With Python 3.14 and <code>uv</code>, run this from the repository root:</span>
+					<span data-ui-lang="zh" lang="zh-CN">使用 Python 3.14 和 <code>uv</code>，在仓库根目录运行以下命令：</span>
+				</p>
 				<pre><code>{`uv sync
 uv run bus-generator samples/gpio.rdl \\
   -o out \\
   -t axi4l c_header`}</code></pre>
-				<p>This generates the Verilog module and C header for the bundled GPIO sample in <code>out/</code>.</p>
+				<p>
+					<span data-ui-lang="en" lang="en">This generates the Verilog module and C header for the bundled GPIO sample in <code>out/</code>.</span>
+					<span data-ui-lang="zh" lang="zh-CN">该命令会为仓库自带的 GPIO 示例生成 Verilog 模块和 C 头文件，并将它们写入 <code>out/</code>。</span>
+				</p>
 			</div>
 		</main>
 		<Footer />

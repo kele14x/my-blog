@@ -14,18 +14,72 @@ async function navRects(page: import('@playwright/test').Page) {
 for (const font of ['sans', 'serif']) {
 	test(`active nav link does not shift the nav bar with ${font} fonts`, async ({ page }) => {
 		await page.goto('/');
-		if (font === 'serif') await page.locator('#font-toggle').click();
+		if (font === 'serif') {
+			await page.locator('#settings-toggle').click();
+			await page.locator('#site-settings').getByRole('radio', { name: 'Serif', exact: true }).check();
+			await page.keyboard.press('Escape');
+		}
 		const home = await navRects(page);
 
 		await page.getByRole('link', { name: 'Blog', exact: true }).click();
-		await expect(page.locator('.internal-links a.active')).toHaveText('Blog');
+		await expect(page.locator('.internal-links a.active')).toHaveText('Blog', { useInnerText: true });
 		expect(await navRects(page)).toEqual(home);
 
 		await page.getByRole('link', { name: 'Home', exact: true }).click();
-		await expect(page.locator('.internal-links a.active')).toHaveText('Home');
+		await expect(page.locator('.internal-links a.active')).toHaveText('Home', { useInnerText: true });
 		expect(await navRects(page)).toEqual(home);
 	});
 }
+
+test('site language changes the static pages in place and persists through navigation', async ({ page }) => {
+	await page.goto('/');
+	const root = page.locator('html');
+	const nav = page.locator('.internal-links');
+	const headline = page.getByRole('main').getByRole('heading', { level: 1 });
+	const settings = page.locator('#site-settings');
+	const toggle = page.locator('#settings-toggle');
+	const english = settings.getByRole('radio', { name: 'English', exact: true });
+	const chinese = settings.getByRole('radio', { name: '中文', exact: true });
+	const recentLinks = page.locator('#home-blog + ul').getByRole('link');
+	await expect(recentLinks).toHaveCount(4);
+	const englishPosts = await recentLinks.evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+	expect(await recentLinks.evaluateAll((links) => links.map((link) => link.getAttribute('hreflang'))))
+		.toEqual(Array(4).fill('en'));
+	await expect(root).toHaveAttribute('data-site-lang', 'en');
+	await expect(root).toHaveAttribute('lang', 'en');
+	await toggle.click();
+	await expect(english).toBeChecked();
+	await chinese.click();
+	await expect(page).toHaveURL('/');
+	await expect(root).toHaveAttribute('data-site-lang', 'zh');
+	await expect(root).toHaveAttribute('lang', /^zh(?:-|$)/);
+	await expect(headline).toHaveText('硬件、RTL 与编程笔记', { useInnerText: true });
+	await expect(recentLinks).toHaveCount(4);
+	const chinesePosts = await recentLinks.evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+	expect(chinesePosts).toEqual(englishPosts.map((href) => href?.replace(/-en\/$/, '/')));
+	expect(await recentLinks.evaluateAll((links) => links.map((link) => link.getAttribute('hreflang'))))
+		.toEqual(Array(4).fill('zh-Hans'));
+	await expect(nav.getByRole('link')).toHaveText(['首页', '项目', '博客', '关于'], { useInnerText: true });
+	await expect(toggle).toHaveAccessibleName('设置');
+	await expect(settings).toBeVisible();
+	await expect(chinese).toBeChecked();
+	await page.keyboard.press('Escape');
+
+	await nav.getByRole('link', { name: '项目', exact: true }).click();
+	await expect(page).toHaveURL(/\/projects\/?$/);
+	const projectsURL = page.url();
+	await expect(root).toHaveAttribute('data-site-lang', 'zh');
+	await expect(root).toHaveAttribute('lang', /^zh(?:-|$)/);
+	await expect(headline).toHaveText('项目', { useInnerText: true });
+	await toggle.click();
+	await expect(chinese).toBeChecked();
+	await english.click();
+	await expect(page).toHaveURL(projectsURL);
+	await expect(root).toHaveAttribute('data-site-lang', 'en');
+	await expect(root).toHaveAttribute('lang', 'en');
+	await expect(nav.getByRole('link')).toHaveText(['Home', 'Projects', 'Blog', 'About'], { useInnerText: true });
+	await expect(toggle).toHaveAccessibleName('Settings');
+});
 
 test('the Projects navigation opens the Bus Generator project page', async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 720 });
@@ -34,16 +88,16 @@ test('the Projects navigation opens the Bus Generator project page', async ({ pa
 
 	await expect(page).toHaveURL(/\/projects\/?$/);
 	await expect(page).toHaveTitle('Projects | kele14.com');
-	await expect(page.locator('.internal-links a.active')).toHaveText('Projects');
+	await expect(page.locator('.internal-links a.active')).toHaveText('Projects', { useInnerText: true });
 	const main = page.getByRole('main');
-	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Projects');
+	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Projects', { useInnerText: true });
 	await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
 	await main.getByRole('link', { name: 'Bus Generator', exact: true }).click();
 
 	await expect(page).toHaveURL('/projects/bus-generator/');
 	await expect(page).toHaveTitle('Bus Generator | kele14.com');
-	await expect(page.locator('.internal-links a.active')).toHaveText('Projects');
-	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Bus Generator');
+	await expect(page.locator('.internal-links a.active')).toHaveText('Projects', { useInnerText: true });
+	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Bus Generator', { useInnerText: true });
 	await expect(main.getByRole('link', { name: 'View Bus Generator on GitHub' })).toHaveAttribute(
 		'href',
 		'https://github.com/kele14x/bus-generator',
@@ -68,16 +122,16 @@ test('Home has a visible H1, tagline, Projects, and 4 recent posts', async ({ pa
 	await expect(icon).toHaveJSProperty('naturalWidth', 128);
 	const main = page.getByRole('main');
 	const heading = main.getByRole('heading', { level: 1 });
-	await expect(heading).toHaveText('Hardware, RTL & Coding Notes');
+	await expect(heading).toHaveText('Hardware, RTL & Coding Notes', { useInnerText: true });
 	await expect(heading).toBeVisible();
-	await expect(main.locator('.tagline')).toContainText('FPGA/ASIC architecture');
-	await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Projects', 'Recent Posts']);
+	await expect(main.locator('.tagline')).toContainText('FPGA/ASIC architecture', { useInnerText: true });
+	await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Projects', 'Recent Posts'], { useInnerText: true });
 	const blog = main.getByRole('region', { name: 'Recent Posts', exact: true });
 	await expect(blog.getByRole('listitem')).toHaveCount(4);
 	await expect(blog.getByRole('link', { name: 'All posts →' })).toHaveAttribute('href', '/blog/');
 	const projects = main.getByRole('region', { name: 'Projects', exact: true });
 	const project = projects.getByRole('listitem').filter({ hasText: 'Bus Generator' });
-	await expect(project).toContainText('Verilog AXI4-Lite control and status register');
+	await expect(project).toContainText('Verilog AXI4-Lite control and status register', { useInnerText: true });
 	await project.getByRole('link', { name: 'Bus Generator', exact: true }).click();
 	await expect(page).toHaveURL('/projects/bus-generator/');
 });
@@ -93,73 +147,67 @@ test('the 404 page uses the site title format', async ({ page }) => {
 	await expect(page).toHaveTitle('404 — Page not found | kele14.com');
 });
 
-test('the blog index lists both language versions of every post, newest first', async ({ page, request }) => {
+test('the blog index shows one translation per post and switches it in place, newest first', async ({ page, request }) => {
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.goto('/blog/');
 	await expect(page).toHaveTitle('Blog | kele14.com');
 
 	const main = page.getByRole('main');
-	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Blog');
-	await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
-
+	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Blog', { useInnerText: true });
 	const posts = main.getByRole('listitem');
 	const postCount = await posts.count();
 	expect(postCount).toBeGreaterThan(1);
 
-	// One title per language, each in its own language and linking to its own page.
-	for (const lang of ['en', 'zh-Hans'] as const) {
-		await expect(main.locator(`h2.title[lang="${lang}"]`)).toHaveCount(postCount);
-	}
 	const first = posts.first();
-	await expect(first.locator('h2.title')).toHaveCount(2);
-	const links = first.getByRole('link');
-	await expect(links.nth(0)).toHaveAttribute('hreflang', 'en');
-	await expect(links.nth(1)).toHaveAttribute('hreflang', 'zh-Hans');
-	const hrefs = await links.evaluateAll((elements) => elements.map((element) => element.getAttribute('href')!));
-	expect(new Set(hrefs).size).toBe(2);
-	for (const href of hrefs) expect((await request.get(href)).ok(), href).toBe(true);
+	const links = main.getByRole('link');
+	const firstLink = first.getByRole('link');
+	const settings = page.locator('#site-settings');
+	const toggle = page.locator('#settings-toggle');
+	const hrefs = [];
 
-	// Each version carries its own description, English first, and it is the
-	// same description the post page itself declares.
-	const descriptions = first.locator('p.description');
-	await expect(descriptions).toHaveCount(2);
-	await expect(descriptions.nth(0)).toHaveAttribute('lang', 'en');
-	await expect(descriptions.nth(1)).toHaveAttribute('lang', 'zh-Hans');
-	for (const [index, href] of hrefs.entries()) {
-		const html = await (await request.get(href)).text();
+	for (const lang of ['en', 'zh-Hans'] as const) {
+		if (lang === 'zh-Hans') {
+			await toggle.click();
+			await settings.getByRole('radio', { name: '中文', exact: true }).click();
+			await page.keyboard.press('Escape');
+			await expect(page).toHaveURL('/blog/');
+			await expect(main.getByRole('heading', { level: 1 })).toHaveText('博客', { useInnerText: true });
+		}
+
+		await expect(links).toHaveCount(postCount);
+		await expect(main.getByRole('heading', { level: 2 })).toHaveCount(postCount);
+		await expect(main.locator('.description:visible')).toHaveCount(postCount);
+		expect(await links.evaluateAll((elements) => elements.map((link) => link.getAttribute('hreflang'))))
+			.toEqual(Array(postCount).fill(lang));
+
+		const href = (await firstLink.getAttribute('href'))!;
+		hrefs.push(href);
+		const response = await request.get(href);
+		await expect(response).toBeOK();
 		const declared = await page.evaluate(
 			(source) => new DOMParser().parseFromString(source, 'text/html')
 				.querySelector('meta[name="description"]')!
 				.getAttribute('content'),
-			html,
+			await response.text(),
 		);
-		expect((await descriptions.nth(index).textContent())!.trim(), href).toBe(declared?.trim());
+		await expect(first.locator('.description:visible')).toHaveText(declared!.trim());
+		await firstLink.hover();
+		await expect(firstLink).toHaveCSS('color', 'rgb(125, 54, 26)');
 	}
+	expect(new Set(hrefs).size).toBe(2);
 
-	// The English title leads the entry but stays quieter than the Chinese one:
-	// smaller and grey.
-	const english = first.locator('h2.title[lang="en"]');
-	const chinese = first.locator('h2.title[lang="zh-Hans"]');
-	await expect(first.locator('h2.title').nth(0)).toHaveAttribute('lang', 'en');
-	const fontSize = (title: typeof english) =>
-		title.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
-	expect(await fontSize(english)).toBeLessThan(await fontSize(chinese));
-	await expect(english.locator('a')).toHaveCSS('color', 'rgb(111, 77, 88)');
-	await expect(chinese.locator('a')).toHaveCSS('color', 'rgb(43, 22, 38)');
-
-	// Hovering a title highlights it, in either language.
-	await english.locator('a').hover();
-	await expect(english.locator('a')).toHaveCSS('color', 'rgb(125, 54, 26)');
-	await chinese.locator('a').hover();
-	await expect(chinese.locator('a')).toHaveCSS('color', 'rgb(125, 54, 26)');
-
-	// Newest first, with date ties broken by the base post id, so the order does
-	// not depend on how the collection happens to be loaded.
+	// Newest first, with date ties broken by the base post id.
 	const items = await posts.evaluateAll((elements) => elements.map((element) => ({
 		date: Date.parse(element.querySelector('time')!.dateTime),
-		id: (element.querySelector('h2.title[lang="zh-Hans"] a')!.getAttribute('href')!).replace(/^\/blog\//, '').replace(/\/$/, ''),
+		id: (element.querySelector('a[hreflang="zh-Hans"]')!.getAttribute('href')!).replace(/^\/blog\//, '').replace(/\/$/, ''),
 	})));
 	expect(items).toEqual(items.toSorted((a, b) => b.date - a.date || a.id.localeCompare(b.id, 'en')));
+
+	await page.reload();
+	await expect(firstLink).toHaveAttribute('href', hrefs[1]);
+	await toggle.click();
+	await settings.getByRole('radio', { name: 'English', exact: true }).click();
+	await expect(firstLink).toHaveAttribute('href', hrefs[0]);
 });
 
 test('the blog index displays publication dates in UTC', async ({ page }) => {

@@ -1,6 +1,6 @@
 import {
-	Body, GeoMoon, HelioVector, Illumination, MoonPhase,
-	RotateVector, Rotation_EQJ_ECL, SiderealTime,
+	AstroTime, Body, GeoMoon, HelioVector, Illumination, MoonPhase,
+	RotateVector, Rotation_EQJ_ECL, SiderealTime, Vector,
 } from 'astronomy-engine';
 
 export const DAY_MS = 86_400_000;
@@ -10,10 +10,17 @@ export const MAX_TIME = Date.UTC(2100, 11, 31, 23, 59, 59);
 export type Point3 = [number, number, number];
 
 const rotation = Rotation_EQJ_ECL();
+const j2000 = new AstroTime(0);
 
 function toScene(vector: ReturnType<typeof HelioVector>): Point3 {
 	const ecliptic = RotateVector(rotation, vector);
 	return [ecliptic.x, ecliptic.z, -ecliptic.y];
+}
+
+export function starDirection(raHours: number, decDegrees: number): Point3 {
+	const ra = raHours * Math.PI / 12;
+	const dec = decDegrees * Math.PI / 180;
+	return toScene(new Vector(Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec), j2000));
 }
 
 export function earthPosition(date: Date): Point3 {

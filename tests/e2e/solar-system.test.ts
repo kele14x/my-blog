@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 import { PerspectiveCamera, Spherical, Vector3 } from 'three';
-import { solarState } from '../../src/lib/solar-system';
+import { solarState, starDirection } from '../../src/lib/solar-system';
+import { starCubePosition } from '../../src/lib/starfield';
+import starCatalog from '../../src/lib/bright-stars.json' with { type: 'json' };
 
 const route = '/projects/orbital-observatory/';
 const date = new Date('2024-04-08T18:21:00Z');
@@ -49,7 +51,7 @@ type TextureDraw = { text: string; width: number; height: number; font: string }
 type InstrumentedWindow = Window & typeof globalThis & { labelTextureDraws: TextureDraw[] };
 type FrameWindow = Window & typeof globalThis & { observatoryFrames: number[] };
 type SkyWindow = Window & typeof globalThis & {
-	skyFaces: { face: number; width: number; height: number; stars: number; brightest: number }[];
+	skyFaces: { face: number; width: number; height: number; stars: number; brightest: number; points: { x: number; y: number; radius: number }[] }[];
 	skyDisposed: boolean;
 };
 type SurfaceWindow = Window & typeof globalThis & {
@@ -253,11 +255,20 @@ for (const width of [1280, 390]) {
 }
 
 for (const width of [1280, 390]) {
-	test(`a dim procedural skybox stays distant in both views at ${width}px`, async ({ page }) => {
+	test(`a dim catalog skybox renders real star positions and stays distant in both views at ${width}px`, async ({ page }) => {
 		await page.addInitScript(() => {
 			const target = window as SkyWindow;
 			target.skyFaces = [];
 			target.skyDisposed = false;
+			const points = new WeakMap<HTMLCanvasElement, { x: number; y: number; radius: number }[]>();
+			const arc = CanvasRenderingContext2D.prototype.arc;
+			CanvasRenderingContext2D.prototype.arc = function (x, y, radius, start, end, anticlockwise) {
+				if (this.canvas.width === 1024 && this.canvas.height === 1024) {
+					if (!points.has(this.canvas)) points.set(this.canvas, []);
+					points.get(this.canvas)!.push({ x, y, radius });
+				}
+				return arc.call(this, x, y, radius, start, end, anticlockwise);
+			};
 			let sky: WebGLTexture | null = null;
 			const upload = WebGL2RenderingContext.prototype.texSubImage2D;
 			WebGL2RenderingContext.prototype.texSubImage2D = function (...args: unknown[]) {
@@ -271,7 +282,7 @@ for (const width of [1280, 390]) {
 						if (pixels[index] !== 16 || pixels[index + 1] !== 18 || pixels[index + 2] !== 29) stars++;
 						brightest = Math.max(brightest, pixels[index], pixels[index + 1], pixels[index + 2]);
 					}
-					target.skyFaces.push({ face, width: image.width, height: image.height, stars, brightest });
+					target.skyFaces.push({ face, width: image.width, height: image.height, stars, brightest, points: points.get(image)! });
 				}
 				return Reflect.apply(upload, this, args);
 			};
@@ -287,6 +298,17 @@ for (const width of [1280, 390]) {
 		await expect.poll(() => page.evaluate(() => (window as SkyWindow).skyFaces.length)).toBe(6);
 		const faces = await page.evaluate(() => (window as SkyWindow).skyFaces);
 		expect(faces.map(({ face }) => face).sort()).toEqual([34069, 34070, 34071, 34072, 34073, 34074]);
+		expect(faces.reduce((sum, face) => sum + face.points.length, 0)).toBe(starCatalog.stars.length);
+		for (const face of faces) {
+			const expected = starCatalog.stars.map(([, ra, dec, magnitude]) => ({ ...starCubePosition(starDirection(ra, dec)), magnitude })).filter((star) => star.face === face.face - 34069);
+			expect(face.points).toHaveLength(expected.length);
+			for (const [index, star] of expected.entries()) {
+				expect(face.points[index].x).toBeCloseTo((star.u + 1) * 512, 8);
+				expect(face.points[index].y).toBeCloseTo((star.v + 1) * 512, 8);
+				expect(face.points[index].radius).toBeCloseTo(0.35 + Math.min(1, Math.max(0, (5.5 - star.magnitude) / 7)) * 0.95, 8);
+			}
+		}
+		await expect(page.getByRole('link', { name: 'HYG v4.0 · David Nash', exact: true })).toBeVisible();
 		for (const face of faces) {
 			expect(face.width).toBe(1024);
 			expect(face.height).toBe(1024);
@@ -301,17 +323,19 @@ for (const width of [1280, 390]) {
 		await page.addStyleTag({ content: '.lofi-grain, .lofi-vignette { visibility: hidden !important; }' });
 		for (const name of ['Orbit paths', 'Rotation axis', 'Equator', 'Ecliptic axes']) await page.getByRole('checkbox', { name, exact: true }).uncheck();
 		const canvas = page.getByRole('img');
-		const crop = { left: 12, top: 110, width: 120, height: 90 };
+		const bounds = (await canvas.boundingBox())!;
+		const crop = { left: 12, top: 110, width: Math.floor(bounds.width) - 24, height: 90 };
 		for (const view of ['System view', 'Earth & Moon']) {
 			await page.getByRole('button', { name: view, exact: true }).click();
 			await page.mouse.move(0, 0);
-			const before = await sharp(await canvas.screenshot({ path: `test-results/solar-skybox-${width}-${view === 'System view' ? 'system' : 'earth'}-before.png`, scale: 'css' })).extract(crop).raw().toBuffer();
+			const before = await sharp(await canvas.screenshot({ path: `test-results/solar-skybox-${width}-${view === 'System view' ? 'system' : 'earth'}-before.png`, scale: 'css' })).extract(crop).removeAlpha().raw().toBuffer();
+			expect(before.some((value) => value > 29)).toBe(true);
 			await canvas.focus();
 			for (let step = 0; step < 4; step++) await page.keyboard.press('+');
-			const zoomed = await sharp(await canvas.screenshot({ path: `test-results/solar-skybox-${width}-${view === 'System view' ? 'system' : 'earth'}-zoomed.png`, scale: 'css' })).extract(crop).raw().toBuffer();
+			const zoomed = await sharp(await canvas.screenshot({ path: `test-results/solar-skybox-${width}-${view === 'System view' ? 'system' : 'earth'}-zoomed.png`, scale: 'css' })).extract(crop).removeAlpha().raw().toBuffer();
 			expect(zoomed.equals(before)).toBe(true);
 			for (let step = 0; step < 8; step++) await page.keyboard.press('ArrowRight');
-			const rotated = await sharp(await canvas.screenshot({ scale: 'css' })).extract(crop).raw().toBuffer();
+			const rotated = await sharp(await canvas.screenshot({ scale: 'css' })).extract(crop).removeAlpha().raw().toBuffer();
 			expect(rotated.equals(before)).toBe(false);
 			await page.getByRole('button', { name: 'Reset view', exact: true }).click();
 			await page.mouse.move(0, 0);

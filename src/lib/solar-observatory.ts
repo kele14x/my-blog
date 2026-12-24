@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { starfieldTexture } from './starfield';
 import {
 	DAY_MS, MIN_TIME, MAX_TIME, earthPosition, moonOffset,
 	moonPhaseIndex, parseTime, solarState, type Point3,
@@ -36,56 +37,6 @@ function labelTexture(text: string, color: string, dashed = false) {
 	texture.colorSpace = THREE.SRGBColorSpace;
 	texture.generateMipmaps = false;
 	texture.minFilter = THREE.LinearFilter;
-	return texture;
-}
-
-function starfieldTexture() {
-	const size = 1024;
-	const images = Array.from({ length: 6 }, () => {
-		const canvas = document.createElement('canvas');
-		canvas.width = canvas.height = size;
-		const context = canvas.getContext('2d')!;
-		context.fillStyle = '#10121d';
-		context.fillRect(0, 0, size, size);
-		return { canvas, context };
-	});
-	let seed = 23;
-	const random = () => {
-		seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-		return seed / 4294967296;
-	};
-	for (let index = 0; index < 3200; index++) {
-		const y = 2 * random() - 1;
-		const theta = random() * Math.PI * 2;
-		const radius = Math.sqrt(1 - y * y);
-		const x = radius * Math.cos(theta);
-		const z = radius * Math.sin(theta);
-		const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
-		let face: number, u: number, v: number;
-		if (ax >= ay && ax >= az) {
-			face = x > 0 ? 0 : 1;
-			u = (x > 0 ? -z : z) / ax;
-			v = -y / ax;
-		} else if (ay >= az) {
-			face = y > 0 ? 2 : 3;
-			u = x / ay;
-			v = (y > 0 ? z : -z) / ay;
-		} else {
-			face = z > 0 ? 4 : 5;
-			u = (z > 0 ? x : -x) / az;
-			v = -y / az;
-		}
-		const brightness = 70 + Math.floor(random() * 85);
-		const starRadius = random() < 0.06 ? 1.3 : 0.35 + random() * 0.45;
-		const { context } = images[face];
-		context.fillStyle = `rgb(${brightness} ${brightness + 6} ${brightness + 14})`;
-		context.beginPath();
-		context.arc((u + 1) / 2 * size, (v + 1) / 2 * size, starRadius, 0, Math.PI * 2);
-		context.fill();
-	}
-	const texture = new THREE.CubeTexture(images.map(({ canvas }) => canvas));
-	texture.colorSpace = THREE.SRGBColorSpace;
-	texture.needsUpdate = true;
 	return texture;
 }
 

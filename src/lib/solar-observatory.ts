@@ -305,12 +305,29 @@ class SolarObservatory extends HTMLElement {
 		let paused = false;
 		let live = true;
 		let frame = 0;
+		let lastFrame = 0;
+		const frameInterval = 1000 / 30;
 		let scene: ReturnType<typeof makeScene> | undefined;
 		let state = solarState(new Date(time));
 		const language = () => document.documentElement.dataset.siteLang === 'zh' ? 'zh' : 'en';
 
+		const renderFrame = (timestamp: number) => {
+			if (document.hidden) { frame = 0; return; }
+			if (!paused && speed > 1) {
+				const elapsed = timestamp - lastFrame;
+				if (elapsed < frameInterval) {
+					frame = requestAnimationFrame(renderFrame);
+					return;
+				}
+				lastFrame = timestamp - elapsed % frameInterval;
+				tick(false);
+			}
+			scene?.render();
+			frame = 0;
+			if (!paused && speed > 1) requestRender();
+		};
 		const requestRender = () => {
-			if (!frame) frame = requestAnimationFrame(() => { frame = 0; scene?.render(); });
+			if (!frame && scene && !document.hidden) frame = requestAnimationFrame(renderFrame);
 		};
 		try {
 			scene = makeScene(this.querySelector<HTMLElement>('.canvas-host')!, requestRender);
@@ -344,8 +361,7 @@ class SolarObservatory extends HTMLElement {
 			this.querySelector('.view-buttons')!.setAttribute('aria-label', lang === 'zh' ? '相机视角' : 'Camera view');
 			updateReadouts();
 		};
-		const update = () => {
-			state = solarState(new Date(time));
+		const updateControls = () => {
 			if (document.activeElement !== dateInput && error.hidden) dateInput.value = new Date(time).toISOString().slice(0, 19);
 			const mode = paused ? 'paused' : live ? 'live' : 'simulation';
 			status.dataset.mode = mode;
@@ -358,14 +374,18 @@ class SolarObservatory extends HTMLElement {
 				button.disabled = next < MIN_TIME || next > MAX_TIME;
 			});
 			updateReadouts();
+		};
+		const update = (refreshControls = true) => {
+			state = solarState(new Date(time));
+			if (refreshControls) updateControls();
 			scene?.update(new Date(time), state);
 		};
 		const reanchor = () => { anchorTime = time; anchor = performance.now(); };
-		const tick = () => {
+		const tick = (refreshControls = true) => {
 			if (paused || document.hidden) return;
 			time = live ? Date.now() : anchorTime + (performance.now() - anchor) * speed;
-			if (time >= MAX_TIME) { time = MAX_TIME; paused = true; live = false; }
-			update();
+			if (time >= MAX_TIME) { time = MAX_TIME; paused = true; live = false; refreshControls = true; }
+			update(refreshControls);
 		};
 		const clearError = () => {
 			error.hidden = true;
@@ -444,7 +464,20 @@ class SolarObservatory extends HTMLElement {
 		}, { signal });
 		const languageObserver = new MutationObserver(updateLanguage);
 		languageObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-site-lang'] });
-		const timer = window.setInterval(tick, 250);
+		const timer = window.setInterval(() => {
+			if (paused || document.hidden) return;
+			if (scene && speed > 1) updateControls();
+			else tick();
+		}, 1000);
+		document.addEventListener('visibilitychange', () => {
+			if (document.hidden) {
+				cancelAnimationFrame(frame);
+				frame = 0;
+			} else {
+				tick();
+				requestRender();
+			}
+		}, { signal });
 		updateLanguage();
 		update();
 		this.cleanup = () => {

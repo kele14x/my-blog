@@ -25,8 +25,7 @@ const text = {
 	guides: ['Pink: rotation axis, with the arrow pointing north. Cyan: equator. The axis uses a fixed 23.4° tilt, without precession or nutation. Switch to Earth & Moon for a closer look.', '粉色：自转轴，箭头指向北极；青色：赤道线。自转轴采用约 23.4° 的固定倾角，未模拟岁差和章动。切换到地月视图可看得更清楚。'],
 	distance: ['Earth → Sun', '地球 → 太阳'], lunarDistance: ['Earth → Moon', '地球 → 月球'],
 	phase: ['Moon phase', '月相'], lit: ['of the Moon’s face illuminated', '的月面被照亮'],
-	note: ['Real positions. A readable scale.', '真实位置，可读比例。'],
-	detail: ['Positions are calculated locally with Astronomy Engine in the J2000 ecliptic frame. Body sizes and orbital distances use separate, exaggerated scales; surfaces are stylized. This is an educational view, not an eclipse predictor or a view from a specific location on Earth.', '位置由 Astronomy Engine 在本地计算，使用 J2000 黄道坐标系。天体大小与轨道距离采用不同的夸张比例，表面为示意图。本页面用于科普，不用于预测日月食，也不代表地球上某个地点的观测视角。'],
+	detail: ['Real positions. A readable scale. Positions are calculated locally with Astronomy Engine in the J2000 ecliptic frame. Body sizes and orbital distances use separate, exaggerated scales; surfaces are stylized.', '真实位置，可读比例。位置由 Astronomy Engine 在本地计算，使用 J2000 黄道坐标系。天体大小与轨道距离采用不同的夸张比例，表面为示意图。'],
 	range: ['Choose a UTC date between 1900 and 2100.', '请选择 1900 至 2100 年之间的 UTC 日期。'],
 	loading: ['Preparing your view of space…', '正在准备太空视图……'],
 	unavailable: ['3D rendering is unavailable in this browser. Try a browser with WebGL enabled; the live astronomical data below is still available.', '此浏览器无法显示 3D 视图。请使用启用 WebGL 的浏览器；下方的实时天文数据仍可查看。'],
@@ -98,6 +97,7 @@ const text = {
 
 				<section class="control-panel legend-panel" aria-label="Layers & guides">
 					<h2>{text.legendControls.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</h2>
+					<p class="scale-note">{text.detail.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
 					<div class="layer-controls">
 						<label class="check"><input type="checkbox" data-orbits checked />{text.orbits.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
 						<label class="check"><input type="checkbox" data-labels />{text.labels.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
@@ -124,10 +124,6 @@ const text = {
 							</div>
 						</div>
 					</div>
-					<aside class="scale-note">
-						<h3>{text.note.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</h3>
-						<p>{text.detail.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
-					</aside>
 				</section>
 
 				<div class="readouts">
@@ -151,10 +147,10 @@ const text = {
 	.back-link { font-size: 0.875rem; text-decoration: none; }
 	h1 { margin: 1.5rem 0 1.75rem; }
 	solar-observatory { display: block; }
-	.viewport { background: #171522; color: #f3e3d3; border: 2px solid var(--line); border-radius: var(--radius); box-shadow: 4px 4px 0 var(--shadow); overflow: hidden; }
-	.scene-toolbar, .scene-bottom { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.2rem; }
-	.scene-toolbar { border-bottom: 1px solid #44384f; }
-	.status { display: inline-flex; align-items: center; gap: 0.5rem; font: 0.8rem monospace; white-space: nowrap; }
+	.viewport { position: relative; display: grid; grid-template-rows: auto clamp(340px, 48vw, 500px) auto; background: #171522; color: #f3e3d3; border: 2px solid var(--line); border-radius: var(--radius); box-shadow: 4px 4px 0 var(--shadow); overflow: hidden; }
+	.scene-toolbar, .scene-bottom { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.2rem; pointer-events: none; }
+	.scene-toolbar { grid-row: 1; }
+	.status { display: inline-flex; align-items: center; gap: 0.5rem; font: 0.8rem monospace; white-space: nowrap; text-shadow: 0 1px 4px #171522, 0 0 8px #171522; }
 	.status i { width: 7px; height: 7px; background: #a8d8aa; border-radius: 50%; }
 	.status[data-mode="paused"] i { background: #f0be80; }
 	.status[data-mode="simulation"] i { background: #bba8e5; }
@@ -164,14 +160,14 @@ const text = {
 	button:hover { background: var(--surface); }
 	button:disabled { opacity: 0.5; cursor: default; }
 	button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-	.viewport button { color: #f3e3d3; background: #272132; border-color: #7f6a9c; box-shadow: none; }
+	.viewport button { color: #f3e3d3; background: #272132; border-color: #7f6a9c; box-shadow: none; pointer-events: auto; }
 	.viewport button:hover, .viewport button[aria-pressed="true"] { color: #171522; background: #f0be80; border-color: #f0be80; }
-	.canvas-host { position: relative; height: clamp(340px, 48vw, 500px); }
+	.canvas-host { position: absolute; inset: 0; }
 	canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 	canvas:focus-visible { outline: 2px solid #f0be80; outline-offset: -4px; }
 	.scene-message { position: absolute; top: 38%; left: 10%; right: 10%; text-align: center; background: #171522; padding: 1rem; }
-	.scene-bottom { border-top: 1px solid #44384f; }
-	.scene-bottom p { font-size: 0.75rem; color: #d2c4d8; margin: 0; max-width: 70%; }
+	.scene-bottom { grid-row: 3; }
+	.scene-bottom p { font-size: 0.75rem; color: #d2c4d8; margin: 0; max-width: 70%; text-shadow: 0 1px 4px #171522, 0 0 8px #171522; }
 	.scene-bottom button { flex-shrink: 0; }
 	.control-panel { margin-top: 1.25rem; padding: 1.2rem; background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius); box-shadow: 4px 4px 0 var(--shadow); }
 	.control-panel h2 { font-size: 1.05rem; margin: 0 0 1rem; }
@@ -208,9 +204,7 @@ const text = {
 	.readout strong.phase-name { font: 600 1.05rem var(--font-body); display: block; }
 	.unit { font: 0.8rem monospace; margin-left: 0.5rem; color: rgb(var(--gray)); }
 	.readout small { display: block; margin-top: 0.35rem; font-size: 0.75rem; color: rgb(var(--gray)); }
-	.scale-note { margin-top: 1.25rem; border-left: 3px solid var(--accent); padding-left: 1rem; }
-	.scale-note h3 { font-size: 0.9rem; margin: 0 0 0.5rem; }
-	.scale-note p { font-size: 0.85rem; color: rgb(var(--gray)); margin: 0; }
+	.scale-note { font-size: 0.85rem; color: rgb(var(--gray)); margin: 0 0 1.25rem; }
 	[hidden] { display: none !important; }
 	@media (max-width: 600px) {
 		main { padding: 1.5rem 0; }

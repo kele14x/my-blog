@@ -45,6 +45,145 @@ function labelPosition(camera: PerspectiveCamera, position: Vector3, bounds: { w
 
 type TextureDraw = { text: string; width: number; height: number; font: string };
 type InstrumentedWindow = Window & typeof globalThis & { labelTextureDraws: TextureDraw[] };
+type FrameWindow = Window & typeof globalThis & { observatoryFrames: number[] };
+
+test.describe('adaptive render loop', () => {
+	test.beforeEach(async ({ page }) => {
+		await page.addInitScript(() => {
+			const target = window as FrameWindow;
+			target.observatoryFrames = [];
+			const clear = WebGL2RenderingContext.prototype.clear;
+			WebGL2RenderingContext.prototype.clear = function (mask) {
+				if (this.canvas instanceof HTMLCanvasElement && this.canvas.closest('solar-observatory')) target.observatoryFrames.push(performance.now());
+				return clear.call(this, mask);
+			};
+		});
+	});
+
+	test('frame cadence, readouts, pause, visibility and disposal stay independent', async ({ page }) => {
+		await page.clock.install({ time: date });
+		await page.clock.pauseAt(date);
+		await page.goto(route);
+		await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+		await page.clock.runFor(100);
+		const activity = await page.evaluateHandle(() => {
+			const counts = { readouts: 0 };
+			new MutationObserver(() => { counts.readouts++; }).observe(document.querySelector('[data-sun-distance]')!, { childList: true });
+			(window as FrameWindow).observatoryFrames = [];
+			return counts;
+		});
+		await page.clock.runFor(1000);
+		const frames = await page.evaluate(() => (window as FrameWindow).observatoryFrames.length);
+		expect(frames).toBe(1);
+		expect(await activity.evaluate((counts) => counts.readouts)).toBe(1);
+		await page.clock.runFor(100);
+		await page.evaluate(() => { (window as FrameWindow).observatoryFrames = []; });
+		await page.locator('canvas').press('ArrowRight');
+		await page.clock.runFor(100);
+		expect(await page.evaluate(() => (window as FrameWindow).observatoryFrames.length)).toBe(1);
+
+		await page.getByRole('button', { name: 'Pause', exact: true }).click();
+		await page.clock.runFor(100);
+		const frozen = await page.getByLabel('Date & time (UTC)').inputValue();
+		await page.evaluate(() => { (window as FrameWindow).observatoryFrames = []; });
+		await page.clock.runFor(1000);
+		expect(await page.evaluate(() => (window as FrameWindow).observatoryFrames.length)).toBe(0);
+		await expect(page.getByLabel('Date & time (UTC)')).toHaveValue(frozen);
+		await page.locator('canvas').press('ArrowRight');
+		await page.clock.runFor(100);
+		expect(await page.evaluate(() => (window as FrameWindow).observatoryFrames.length)).toBe(1);
+		await expect(page.getByLabel('Date & time (UTC)')).toHaveValue(frozen);
+
+		await page.getByRole('button', { name: 'Resume', exact: true }).click();
+		await page.evaluate(() => { (window as FrameWindow).observatoryFrames = []; });
+		await page.clock.runFor(1000);
+		const resumedFrames = await page.evaluate(() => (window as FrameWindow).observatoryFrames.length);
+		expect(resumedFrames).toBeGreaterThanOrEqual(1);
+		expect(resumedFrames).toBeLessThanOrEqual(2);
+		await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption('3600');
+		await page.evaluate(() => { (window as FrameWindow).observatoryFrames = []; });
+		await activity.evaluate((counts) => { counts.readouts = 0; });
+		await page.clock.runFor(1000);
+		const acceleratedFrames = await page.evaluate(() => (window as FrameWindow).observatoryFrames.length);
+		expect(acceleratedFrames).toBeGreaterThanOrEqual(28);
+		expect(acceleratedFrames).toBeLessThanOrEqual(31);
+		expect(await activity.evaluate((counts) => counts.readouts)).toBe(1);
+		await page.evaluate(() => {
+			Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+			document.dispatchEvent(new Event('visibilitychange'));
+			(window as FrameWindow).observatoryFrames = [];
+		});
+		await page.clock.runFor(1000);
+		expect(await page.evaluate(() => (window as FrameWindow).observatoryFrames.length)).toBe(0);
+		await page.evaluate(() => {
+			Reflect.deleteProperty(document, 'hidden');
+			document.dispatchEvent(new Event('visibilitychange'));
+		});
+		await page.clock.runFor(1000);
+		expect(await page.evaluate(() => (window as FrameWindow).observatoryFrames.length)).toBeGreaterThanOrEqual(28);
+
+		await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption('1');
+		await page.clock.runFor(1100);
+		await page.evaluate(() => { (window as FrameWindow).observatoryFrames = []; });
+		await activity.evaluate((counts) => { counts.readouts = 0; });
+		await page.clock.runFor(3000);
+		expect(await page.evaluate(() => (window as FrameWindow).observatoryFrames.length)).toBe(3);
+		expect(await activity.evaluate((counts) => counts.readouts)).toBe(3);
+		await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption('86400');
+		await page.evaluate(() => { (window as FrameWindow).observatoryFrames = []; });
+		await activity.evaluate((counts) => { counts.readouts = 0; });
+		await page.clock.runFor(1000);
+		const daySpeedFrames = await page.evaluate(() => (window as FrameWindow).observatoryFrames.length);
+		expect(daySpeedFrames).toBeGreaterThanOrEqual(28);
+		expect(daySpeedFrames).toBeLessThanOrEqual(31);
+		expect(await activity.evaluate((counts) => counts.readouts)).toBe(1);
+
+		await page.getByLabel('Date & time (UTC)').fill('2100-12-31T23:59:58');
+		await page.getByLabel('Date & time (UTC)').press('Tab');
+		await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption('86400');
+		await page.getByRole('button', { name: 'Resume', exact: true }).click();
+		await page.clock.runFor(100);
+		await expect(page.locator('.status')).toHaveAttribute('data-mode', 'paused');
+		await expect(page.getByLabel('Date & time (UTC)')).toHaveValue('2100-12-31T23:59:59');
+		await expect(page.getByRole('button', { name: '+1 day', exact: true })).toBeDisabled();
+		await page.getByRole('button', { name: 'Back to now', exact: true }).click();
+		await page.clock.runFor(100);
+		await page.evaluate(() => {
+			document.querySelector('solar-observatory')!.remove();
+			(window as FrameWindow).observatoryFrames = [];
+		});
+		await page.clock.runFor(1000);
+		expect(await page.evaluate(() => (window as FrameWindow).observatoryFrames.length)).toBe(0);
+	});
+
+	for (const view of ['System view', 'Earth & Moon']) {
+		test(`real time renders at 1 Hz and accelerated motion near 30 FPS in ${view}`, async ({ page }) => {
+			await page.goto(route);
+			await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+			await page.getByRole('button', { name: view, exact: true }).click();
+			await page.locator('canvas').scrollIntoViewIfNeeded();
+			await page.addStyleTag({ content: '.lofi-grain, .lofi-vignette { visibility: hidden !important; }' });
+			for (const speed of ['1', '86400']) {
+				await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption(speed);
+				const before = await page.locator('canvas').screenshot();
+				const fps = await page.evaluate((duration) => new Promise<number>((resolve) => {
+					const start = performance.now();
+					(window as FrameWindow).observatoryFrames = [];
+					setTimeout(() => resolve((window as FrameWindow).observatoryFrames.length * 1000 / (performance.now() - start)), duration);
+				}), speed === '1' ? 2000 : 1500);
+				if (speed === '1') {
+					expect(fps).toBeGreaterThanOrEqual(0.4);
+					expect(fps).toBeLessThanOrEqual(2);
+				} else {
+					expect(fps).toBeGreaterThan(15);
+					expect(fps).toBeLessThanOrEqual(33);
+					expect((await page.locator('canvas').screenshot()).equals(before)).toBe(false);
+				}
+				console.log(`${view} at ${speed}×: ${fps.toFixed(1)} FPS`);
+			}
+		});
+	}
+});
 
 test('the Projects list opens a live, rendered observatory', async ({ page }) => {
 	const errors: string[] = [];
@@ -99,6 +238,61 @@ test('the Projects list opens a live, rendered observatory', async ({ page }) =>
 	await page.screenshot({ path: 'test-results/solar-desktop.png', fullPage: true });
 	expect(errors).toEqual([]);
 });
+
+for (const width of [1280, 320, 390]) {
+	test(`transparent scene bars overlay an interactive full-height canvas at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 844 });
+		await page.goto(route);
+		await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+		const input = page.getByLabel('Date & time (UTC)');
+		await input.fill(date.toISOString().slice(0, 19));
+		await input.press('Tab');
+		await page.addStyleTag({ content: '.lofi-grain, .lofi-vignette { visibility: hidden !important; }' });
+		const viewport = page.getByRole('region', { name: 'Orbital observatory', exact: true });
+		const canvas = viewport.getByRole('img');
+		await viewport.scrollIntoViewIfNeeded();
+		const bounds = (await canvas.boundingBox())!;
+		const viewportBounds = (await viewport.boundingBox())!;
+		expect(Math.abs(bounds.x - viewportBounds.x - 2)).toBeLessThan(1);
+		expect(Math.abs(bounds.y - viewportBounds.y - 2)).toBeLessThan(1);
+		expect(Math.abs(bounds.width - viewportBounds.width + 4)).toBeLessThan(1);
+		expect(Math.abs(bounds.height - viewportBounds.height + 4)).toBeLessThan(1);
+		const centralHeight = Math.min(500, Math.max(340, width * 0.48));
+		const bars = viewport.locator('.scene-toolbar, .scene-bottom');
+		let barHeight = 0;
+		for (const bar of await bars.all()) {
+			await expect(bar).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+			await expect(bar).toHaveCSS('border-top-width', '0px');
+			await expect(bar).toHaveCSS('border-bottom-width', '0px');
+			const barBounds = (await bar.boundingBox())!;
+			barHeight += barBounds.height;
+			expect(barBounds.y).toBeGreaterThanOrEqual(bounds.y);
+			expect(barBounds.y + barBounds.height).toBeLessThanOrEqual(bounds.y + bounds.height + 1);
+		}
+		expect(Math.abs(bounds.height - centralHeight - barHeight)).toBeLessThan(1);
+		for (const view of ['System view', 'Earth & Moon']) {
+			await viewport.getByRole('button', { name: view, exact: true }).click();
+			await expect(viewport.getByRole('button', { name: view, exact: true })).toHaveAttribute('aria-pressed', 'true');
+			for (const bar of await bars.all()) {
+				const barBounds = (await bar.boundingBox())!;
+				const point = { x: barBounds.x + 10, y: barBounds.y + barBounds.height / 2 };
+				expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, point)).toBe('CANVAS');
+				await page.mouse.move(0, 0);
+				const before = await canvas.screenshot();
+				await page.mouse.move(point.x, point.y);
+				await page.mouse.down();
+				await page.mouse.move(point.x + 60, point.y, { steps: 6 });
+				await page.mouse.up();
+				await page.mouse.move(0, 0);
+				expect((await canvas.screenshot()).equals(before)).toBe(false);
+				await viewport.getByRole('button', { name: 'Reset view', exact: true }).click();
+			}
+			await page.mouse.move(0, 0);
+			await viewport.screenshot({ path: `test-results/solar-transparent-bars-${width}-${view === 'System view' ? 'system' : 'earth'}.png` });
+		}
+		expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+	});
+}
 
 for (const width of [1280, 390]) {
 	test(`body labels default off in both views and keep per-view choices at ${width}px`, async ({ page }) => {
@@ -197,6 +391,7 @@ for (const { view, width } of (['system', 'earth'] as const).flatMap((view) => [
 		await page.keyboard.press('ArrowUp');
 		expect((await canvas.screenshot()).equals(withAxes)).toBe(false);
 		await page.getByRole('button', { name: 'Reset view', exact: true }).click();
+		await page.mouse.move(0, 0);
 		expect((await canvas.screenshot()).equals(withAxes)).toBe(true);
 		await expect(coordinates).toBeChecked();
 		await page.getByRole('button', { name: '+1 day', exact: true }).click();
@@ -360,7 +555,7 @@ test('the time-speed menu stays stable during live updates', async ({ page }) =>
 	});
 	const speed = page.getByRole('combobox', { name: 'Time speed', exact: true });
 	await speed.click();
-	await expect.poll(() => activity.evaluate((counts) => counts.updates)).toBeGreaterThanOrEqual(4);
+	await expect.poll(() => activity.evaluate((counts) => counts.updates)).toBeGreaterThanOrEqual(2);
 	expect(await activity.evaluate((counts) => counts.optionMutations)).toBe(0);
 	await page.keyboard.press('Escape');
 	await expect(speed).toHaveValue('1');
@@ -443,7 +638,16 @@ for (const width of [1280, 320, 390]) {
 		await expect(legendPanel.getByRole('checkbox')).toHaveCount(5);
 		await expect(legendPanel.getByRole('combobox')).toHaveCount(0);
 		await expect(legendPanel.getByRole('button')).toHaveCount(0);
-		await expect(legendPanel.locator('.scale-note')).toContainText('not an eclipse predictor');
+		const scaleNote = legendPanel.locator('h2 + .scale-note');
+		await expect(scaleNote).toHaveJSProperty('tagName', 'P');
+		await expect(scaleNote).toContainText('Real positions. A readable scale.');
+		await expect(legendPanel.getByRole('heading', { name: 'Real positions. A readable scale.', exact: true })).toHaveCount(0);
+		await expect(scaleNote).not.toContainText(/educational view|not an eclipse predictor|specific location on Earth/);
+		await expect(scaleNote).toHaveCSS('border-left-width', '0px');
+		await expect(scaleNote).toHaveCSS('padding-left', '0px');
+		const scaleBounds = (await scaleNote.boundingBox())!;
+		const layerBounds = (await legendPanel.locator('.layer-controls').boundingBox())!;
+		expect(layerBounds.y).toBeGreaterThanOrEqual(scaleBounds.y + scaleBounds.height);
 		const earthGuides = legendPanel.locator('.guide-group').filter({ has: page.locator('[data-axis]') });
 		await expect(earthGuides.locator('[data-equator]')).toBeChecked();
 		await expect(earthGuides.locator('#earth-guides-note')).toContainText('23.4°');
@@ -512,7 +716,9 @@ for (const width of [320, 390]) {
 		await expect(timePanel.getByRole('checkbox')).toHaveCount(0);
 		await expect(legendPanel.getByRole('heading', { name: '图例与说明', level: 2, exact: true })).toBeVisible();
 		await expect(legendPanel.getByRole('checkbox')).toHaveCount(5);
-		await expect(legendPanel.locator('.scale-note')).toContainText('本页面用于科普');
+		await expect(legendPanel.locator('h2 + p.scale-note')).toContainText('真实位置，可读比例。');
+		await expect(legendPanel.getByRole('heading', { name: '真实位置，可读比例。', exact: true })).toHaveCount(0);
+		await expect(legendPanel.locator('.scale-note')).not.toContainText(/本页面用于科普|不用于|也不代表/);
 		await expect(page.locator('#solar-speed option').first()).toHaveText('实时');
 		await expect(page.locator('[data-phase]')).not.toHaveText('—');
 		await expect(page.getByRole('img')).toHaveAccessibleName('可交互的太阳、地球与月球 3D 视图');

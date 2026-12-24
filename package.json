@@ -21,10 +21,12 @@
     "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.8",
     "astro": "^7.5.2",
+    "astronomy-engine": "^2.1.19",
     "katex": "^0.19.1",
     "rehype-katex": "^7.0.1",
     "remark-math": "^6.0.0",
     "sharp": "^0.35.6",
+    "three": "^0.188.0",
     "unist-util-visit": "^5.2.0"
   },
   "overrides": {
@@ -33,6 +35,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@playwright/test": "^1.66.1",
+    "@types/three": "^0.188.0",
     "typescript": "^6.0.3"
   }
 }

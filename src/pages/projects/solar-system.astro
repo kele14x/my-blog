@@ -1,0 +1,218 @@
+---
+import BaseHead from '../../components/BaseHead.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+
+const text = {
+	title: ['Sun, Earth & Moon', '太阳、地球与月球'],
+	intro: ['A little perspective on our place in space. Explore the three bodies, right now.', '从太空看我们的家园。探索此刻的太阳、地球与月球。'],
+	live: ['Live', '实时'], paused: ['Paused', '已暂停'], simulation: ['Time travel', '时间旅行'],
+	system: ['System view', '全景视图'], earth: ['Earth & Moon', '地月视图'],
+	reset: ['Reset view', '重置视角'], hint: ['Drag to orbit · Scroll or pinch to zoom · Arrow keys to rotate, + / − to zoom', '拖动旋转 · 滚轮或双指缩放 · 方向键旋转，+ / − 缩放'],
+	time: ['Date & time (UTC)', '日期与时间（UTC）'], now: ['Back to now', '回到此刻'],
+	back: ['−1 day', '−1 天'], forward: ['+1 day', '+1 天'], pause: ['Pause', '暂停'], resume: ['Resume', '继续'],
+	speed: ['Time speed', '时间速度'], real: ['Real time', '实时'], hour: ['1 hour / second', '每秒 1 小时'], day: ['1 day / second', '每秒 1 天'],
+	orbits: ['Orbit paths', '轨道线'], labels: ['Body labels', '天体标签'],
+	axis: ['Rotation axis', '自转轴'], equator: ['Equator', '赤道'],
+	coordinates: ['Ecliptic axes', '黄道坐标轴'],
+	coordinateTitle: ['J2000 ecliptic coordinates', 'J2000 黄道坐标系'],
+	xDirection: ['+X: vernal equinox · longitude 0°', '+X：春分点方向 · 黄经 0°'],
+	yDirection: ['+Y: longitude 90°', '+Y：黄经 90° 方向'],
+	zDirection: ['+Z: ecliptic north', '+Z：黄道北方向'],
+	coordinateNote: ['Arrowheads mark positive directions; dashed lines mark negative directions. These are ecliptic axes, not Earth’s rotation axis.', '箭头表示正方向，虚线表示负方向；这是黄道坐标轴，不是地球自转轴。'],
+	systemOrigin: ['Origin: Sun.', '原点：太阳。'],
+	earthOrigin: ['Origin: Earth, translated from the Sun with the same axis directions.', '原点：地球，从太阳处平移，坐标轴方向不变。'],
+	guides: ['Pink: rotation axis, with the arrow pointing north. Cyan: equator. The axis uses a fixed 23.4° tilt, without precession or nutation. Switch to Earth & Moon for a closer look.', '粉色：自转轴，箭头指向北极；青色：赤道线。自转轴采用约 23.4° 的固定倾角，未模拟岁差和章动。切换到地月视图可看得更清楚。'],
+	distance: ['Earth → Sun', '地球 → 太阳'], lunarDistance: ['Earth → Moon', '地球 → 月球'],
+	phase: ['Moon phase', '月相'], lit: ['of the Moon’s face illuminated', '的月面被照亮'],
+	note: ['Real positions. A readable scale.', '真实位置，可读比例。'],
+	detail: ['Positions are calculated locally with Astronomy Engine in the J2000 ecliptic frame. Body sizes and orbital distances use separate, exaggerated scales; surfaces are stylized. This is an educational view, not an eclipse predictor or a view from a specific location on Earth.', '位置由 Astronomy Engine 在本地计算，使用 J2000 黄道坐标系。天体大小与轨道距离采用不同的夸张比例，表面为示意图。本页面用于科普，不用于预测日月食，也不代表地球上某个地点的观测视角。'],
+	range: ['Choose a UTC date between 1900 and 2100.', '请选择 1900 至 2100 年之间的 UTC 日期。'],
+	loading: ['Preparing your view of space…', '正在准备太空视图……'],
+	unavailable: ['3D rendering is unavailable in this browser. Try a browser with WebGL enabled; the live astronomical data below is still available.', '此浏览器无法显示 3D 视图。请使用启用 WebGL 的浏览器；下方的实时天文数据仍可查看。'],
+};
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<BaseHead title={text.title[0]} description="An interactive 3D view of the Sun, Earth and Moon with live astronomical positions and time-travel controls." />
+	</head>
+	<body>
+		<Header />
+		<main data-title-zh={text.title[1]}>
+			<a class="back-link" href="/projects/">
+				<span data-ui-lang="en" lang="en">← All projects</span>
+				<span data-ui-lang="zh" lang="zh-Hans">← 所有项目</span>
+			</a>
+			<div class="page-heading">
+				<div>
+					<p class="eyebrow">ORBITAL OBSERVATORY / 01</p>
+					<h1>{text.title.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</h1>
+				</div>
+				<span class="edition">3D / UTC</span>
+			</div>
+			<p class="intro">{text.intro.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
+
+			<solar-observatory>
+				<section class="viewport" aria-label="Orbital observatory">
+					<div class="scene-toolbar">
+						<span class="status" data-mode="live">
+							<i aria-hidden="true"></i>
+							{(['live', 'paused', 'simulation'] as const).map((key) => <span data-status={key} hidden={key !== 'live'}>{text[key].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>)}
+						</span>
+						<div class="view-buttons" role="group" aria-label="Camera view">
+							<button type="button" data-view="system" aria-pressed="true">{text.system.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
+							<button type="button" data-view="earth" aria-pressed="false">{text.earth.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
+						</div>
+					</div>
+					<div class="canvas-host">
+						<canvas tabindex="0" role="img" aria-label="Interactive 3D Sun, Earth and Moon" aria-describedby="scene-hint earth-guides-note ecliptic-note"></canvas>
+						<p class="scene-message" role="status" data-loading>{text.loading.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
+						<p class="scene-message" role="status" data-unavailable hidden>{text.unavailable.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
+					</div>
+					<div class="scene-bottom">
+						<p id="scene-hint">{text.hint.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
+						<button type="button" data-reset>{text.reset.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
+					</div>
+				</section>
+
+				<section class="time-panel" aria-label="Time controls">
+					<div class="date-field">
+						<label for="solar-time">{text.time.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+						<input id="solar-time" type="datetime-local" min="1900-01-01T00:00" max="2100-12-31T23:59:59" step="1" required />
+					</div>
+					<div class="time-buttons">
+						<button type="button" data-step="-1">{text.back.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
+						<button type="button" data-pause aria-pressed="false">
+							<span data-pause-label>{text.pause.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>
+							<span data-resume-label hidden>{text.resume.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>
+						</button>
+						<button type="button" data-step="1">{text.forward.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
+						<button type="button" class="now-button" data-now>{text.now.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
+					</div>
+					<p id="time-error" role="alert" hidden>{text.range.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
+					<div class="preferences">
+						<label for="solar-speed">{text.speed.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+						<select id="solar-speed">
+							{[1, 3600, 86400].map((speed, index) => <option value={speed} data-en={text[(['real', 'hour', 'day'] as const)[index]][0]} data-zh={text[(['real', 'hour', 'day'] as const)[index]][1]}>{text[(['real', 'hour', 'day'] as const)[index]][0]}</option>)}
+						</select>
+						<label class="check"><input type="checkbox" data-orbits checked />{text.orbits.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+						<label class="check"><input type="checkbox" data-labels checked />{text.labels.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+						<label class="check"><input type="checkbox" data-axis checked /><i class="guide-color axis-color" aria-hidden="true"></i>{text.axis.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+						<label class="check"><input type="checkbox" data-equator checked /><i class="guide-color equator-color" aria-hidden="true"></i>{text.equator.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+						<label class="check"><input type="checkbox" data-coordinates checked />{text.coordinates.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+					</div>
+					<p id="earth-guides-note">{text.guides.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
+					<div id="ecliptic-note">
+						<strong>{text.coordinateTitle.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</strong>
+						<ul>
+							{(['x', 'y', 'z'] as const).map((axis) => <li class={`coordinate-${axis}`}>{text[`${axis}Direction`].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</li>)}
+						</ul>
+						<p>{text.coordinateNote.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
+						<p>{(['system', 'earth'] as const).map((view) => <span data-coordinate-origin={view} hidden={view !== 'system'}>{text[`${view}Origin`].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>)}</p>
+					</div>
+				</section>
+
+				<div class="readouts">
+					<div class="readout"><p>{text.distance.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p><strong data-sun-distance>—</strong><span class="unit">AU</span></div>
+					<div class="readout"><p>{text.lunarDistance.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p><strong data-moon-distance>—</strong><span class="unit">km</span></div>
+					<div class="readout"><p>{text.phase.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p><strong class="phase-name" data-phase>—</strong><small><span data-illumination>—</span> {text.lit.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</small></div>
+				</div>
+			</solar-observatory>
+			<noscript><p>Enable JavaScript to see the interactive view and current astronomical positions.</p></noscript>
+			<aside class="scale-note">
+				<h2>{text.note.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</h2>
+				<p>{text.detail.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
+			</aside>
+		</main>
+		<Footer />
+	</body>
+</html>
+
+<script>
+	import '../../lib/solar-observatory';
+</script>
+
+<style>
+	main { width: 1080px; box-sizing: border-box; padding-block: 2.5rem; }
+	.back-link { font-size: 0.875rem; text-decoration: none; }
+	.page-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.5rem; }
+	.eyebrow, .edition { font-family: monospace; letter-spacing: 0.12em; font-size: 0.75rem; color: var(--accent); }
+	.eyebrow { margin: 0 0 0.6rem; }
+	.edition { white-space: nowrap; border: 2px solid var(--line); padding: 0.4rem 0.65rem; background: var(--surface); }
+	h1 { margin: 0; }
+	.intro { color: rgb(var(--gray)); margin: 0.8rem 0 1.75rem; }
+	solar-observatory { display: block; }
+	.viewport { background: #171522; color: #f3e3d3; border: 2px solid var(--line); border-radius: var(--radius); box-shadow: 4px 4px 0 var(--shadow); overflow: hidden; }
+	.scene-toolbar, .scene-bottom { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.2rem; }
+	.scene-toolbar { border-bottom: 1px solid #44384f; }
+	.status { display: inline-flex; align-items: center; gap: 0.5rem; font: 0.8rem monospace; white-space: nowrap; }
+	.status i { width: 7px; height: 7px; background: #a8d8aa; border-radius: 50%; }
+	.status[data-mode="paused"] i { background: #f0be80; }
+	.status[data-mode="simulation"] i { background: #bba8e5; }
+	.view-buttons { display: flex; gap: 0.4rem; }
+	button, select, input[type="datetime-local"] { font: inherit; font-size: 0.875rem; border: 2px solid var(--line); border-radius: 6px; padding: 0.45rem 0.65rem; background: var(--paper-3); color: rgb(var(--black)); }
+	button { cursor: pointer; box-shadow: 2px 2px 0 var(--shadow); min-height: 40px; }
+	button:hover { background: var(--surface); }
+	button:disabled { opacity: 0.5; cursor: default; }
+	button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+	.viewport button { color: #f3e3d3; background: #272132; border-color: #7f6a9c; box-shadow: none; }
+	.viewport button:hover, .viewport button[aria-pressed="true"] { color: #171522; background: #f0be80; border-color: #f0be80; }
+	.canvas-host { position: relative; height: clamp(340px, 48vw, 500px); }
+	canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+	canvas:focus-visible { outline: 2px solid #f0be80; outline-offset: -4px; }
+	.scene-message { position: absolute; top: 38%; left: 10%; right: 10%; text-align: center; background: #171522; padding: 1rem; }
+	.scene-bottom { border-top: 1px solid #44384f; }
+	.scene-bottom p { font-size: 0.75rem; color: #d2c4d8; margin: 0; max-width: 70%; }
+	.scene-bottom button { flex-shrink: 0; }
+	.time-panel { margin-top: 1.25rem; padding: 1.2rem; background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius); display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; box-shadow: 4px 4px 0 var(--shadow); }
+	.date-field { display: flex; flex-direction: column; gap: 0.35rem; flex: 1 1 245px; min-width: 0; }
+	.date-field label, .preferences { font-size: 0.8rem; }
+	input[type="datetime-local"] { box-sizing: border-box; width: 100%; min-width: 0; }
+	.time-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+	.now-button { background: var(--accent); color: var(--page-bg); border-color: var(--accent); }
+	.now-button:hover { background: var(--accent-dark); }
+	.preferences { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem 1rem; width: 100%; border-top: 1px solid var(--line); padding-top: 1rem; }
+	.check { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+	.guide-color { width: 0.8rem; height: 0.25rem; border: 1px solid var(--line); }
+	.axis-color { background: #f0a4ce; }
+	.equator-color { background: #79d9df; }
+	#earth-guides-note { width: 100%; margin: 0; font-size: 0.75rem; color: rgb(var(--gray)); }
+	#ecliptic-note { width: 100%; font-size: 0.75rem; color: rgb(var(--gray)); }
+	#ecliptic-note strong { color: rgb(var(--black)); }
+	#ecliptic-note ul { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; list-style: none; padding: 0; margin: 0.5rem 0; }
+	#ecliptic-note li { border-left: 3px solid; padding-left: 0.45rem; }
+	#ecliptic-note p { margin: 0.5rem 0 0; }
+	#ecliptic-note .coordinate-x { border-color: #ff927e; }
+	#ecliptic-note .coordinate-y { border-color: #9bdd9c; }
+	#ecliptic-note .coordinate-z { border-color: #aeb9ff; }
+	input[type="checkbox"] { width: 1rem; height: 1rem; accent-color: var(--accent); }
+	#time-error { width: 100%; margin: 0; color: var(--game-error); font-size: 0.875rem; }
+	.readouts { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 1rem; margin-top: 1.5rem; }
+	.readout { border: 2px solid var(--line); border-radius: var(--radius); padding: 1rem 1.2rem; background: var(--paper-3); }
+	.readout p { margin: 0 0 0.5rem; color: rgb(var(--gray)); font-size: 0.8rem; }
+	.readout strong { font: 1.5rem monospace; color: rgb(var(--black)); }
+	.readout strong.phase-name { font: 600 1.05rem var(--font-body); display: block; }
+	.unit { font: 0.8rem monospace; margin-left: 0.5rem; color: rgb(var(--gray)); }
+	.readout small { display: block; margin-top: 0.35rem; font-size: 0.75rem; color: rgb(var(--gray)); }
+	.scale-note { margin-top: 2rem; border-left: 3px solid var(--accent); padding-left: 1rem; }
+	.scale-note h2 { font-size: 1rem; }
+	.scale-note p { font-size: 0.85rem; color: rgb(var(--gray)); margin: 0; }
+	[hidden] { display: none !important; }
+	@media (max-width: 600px) {
+		main { padding: 1.5rem 0; }
+		h1 { font-size: 1.85rem; }
+		.edition { display: none; }
+		.scene-toolbar, .scene-bottom { padding: 0.75rem; gap: 0.5rem; }
+		.view-buttons button { font-size: 0.75rem; padding: 0.35rem 0.45rem; }
+		.scene-bottom p { max-width: 65%; }
+		.time-panel { padding: 0.85rem; }
+		.time-buttons { width: 100%; }
+		.time-buttons button { flex: 1 1 auto; }
+		.readouts { grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+		.readout { padding: 0.8rem; }
+		.readout strong { font-size: 1.25rem; }
+		.readout:last-child { grid-column: 1 / -1; }
+	}
+</style>

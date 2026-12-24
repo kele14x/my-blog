@@ -1,0 +1,419 @@
+import { expect, test } from '@playwright/test';
+import sharp from 'sharp';
+import { PerspectiveCamera, Spherical, Vector3 } from 'three';
+import { solarState } from '../../src/lib/solar-system';
+
+const route = '/projects/solar-system/';
+const date = new Date('2024-04-08T18:21:00Z');
+const colors = { sun: [255, 212, 155], earth: [179, 224, 233], moon: [226, 221, 235], x: [255, 146, 126], y: [155, 221, 156], z: [174, 185, 255] };
+
+async function colorPixels(image: Buffer, color: number[]) {
+	const { data, info } = await sharp(image).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+	let count = 0;
+	let left = info.width;
+	let right = -1;
+	let top = info.height;
+	let bottom = -1;
+	for (let index = 0; index < data.length; index += 4) {
+		// Linear texture filtering blends the one-pixel outline at subpixel positions.
+		if (color.some((value, channel) => Math.abs(data[index + channel] - value) > 12)) continue;
+		count++;
+		const x = index / 4 % info.width;
+		const y = Math.floor(index / 4 / info.width);
+		left = Math.min(left, x);
+		right = Math.max(right, x);
+		top = Math.min(top, y);
+		bottom = Math.max(bottom, y);
+	}
+	return { count, x: left, y: top, width: count ? right - left + 1 : 0, height: count ? bottom - top + 1 : 0 };
+}
+
+function initialCamera(view: 'system' | 'earth', bounds: { width: number; height: number }) {
+	const origin = view === 'earth' ? new Vector3(...solarState(date).earth) : new Vector3();
+	const camera = new PerspectiveCamera(42, bounds.width / bounds.height, 0.1, 1500);
+	const distance = (view === 'earth' ? 11 : 58) / Math.min(camera.aspect, 1);
+	camera.position.copy(origin).add(new Vector3(0.7, 0.65, 1).normalize().multiplyScalar(distance));
+	camera.lookAt(origin);
+	camera.updateMatrixWorld();
+	return { camera, origin };
+}
+
+function labelPosition(camera: PerspectiveCamera, position: Vector3, bounds: { width: number; height: number }) {
+	const point = position.clone().project(camera);
+	return { x: (point.x + 1) / 2 * bounds.width, y: (1 - point.y) / 2 * bounds.height };
+}
+
+type TextureDraw = { text: string; width: number; height: number; font: string };
+type InstrumentedWindow = Window & typeof globalThis & { labelTextureDraws: TextureDraw[] };
+
+test('the Projects list opens a live, rendered observatory', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await page.goto('/projects/');
+	await page.getByRole('link', { name: 'Sun, Earth & Moon', exact: true }).click();
+	await expect(page).toHaveURL(route);
+	await expect(page.getByRole('heading', { level: 1, name: 'Sun, Earth & Moon', exact: true })).toBeVisible();
+	await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'live');
+	await expect(page.locator('[data-sun-distance]')).toHaveText(/^0\.9\d{3}|1\.0\d{3}$/);
+	const time = await page.locator('#solar-time').inputValue();
+	expect(Math.abs(Date.parse(`${time}Z`) - Date.now())).toBeLessThan(10_000);
+	const canvas = page.getByRole('img', { name: 'Interactive 3D Sun, Earth and Moon' });
+	await expect(canvas).toBeVisible();
+	const before = await canvas.screenshot();
+	await canvas.focus();
+	await page.keyboard.press('ArrowRight');
+	expect((await canvas.screenshot()).equals(before)).toBe(false);
+	const bounds = (await canvas.boundingBox())!;
+	const rotated = await canvas.screenshot();
+	await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(bounds.x + bounds.width / 2 + 80, bounds.y + bounds.height / 2 + 30, { steps: 8 });
+	await page.mouse.up();
+	expect((await canvas.screenshot()).equals(rotated)).toBe(false);
+	await page.getByRole('button', { name: 'Earth & Moon', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Earth & Moon', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await page.getByRole('button', { name: 'Pause', exact: true }).click();
+	const withLabels = await canvas.screenshot();
+	await page.getByRole('checkbox', { name: 'Body labels' }).uncheck();
+	expect((await canvas.screenshot()).equals(withLabels)).toBe(false);
+	await page.getByRole('checkbox', { name: 'Body labels' }).check();
+	expect((await canvas.screenshot()).equals(withLabels)).toBe(true);
+	await expect(page.locator('.body-labels, .ecliptic-labels, [data-body], [data-coordinate-axis]')).toHaveCount(0);
+	await page.getByRole('checkbox', { name: 'Orbit paths' }).uncheck();
+	await page.getByRole('button', { name: 'Reset view' }).click();
+	await page.screenshot({ path: 'test-results/solar-desktop.png', fullPage: true });
+	expect(errors).toEqual([]);
+});
+
+for (const view of ['system', 'earth'] as const) {
+	test(`ecliptic coordinate directions render and toggle in the ${view} view`, async ({ page }) => {
+		await page.goto(route);
+		await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+		const input = page.getByLabel('Date & time (UTC)');
+		await input.fill(date.toISOString().slice(0, 19));
+		await input.press('Tab');
+		if (view === 'earth') await page.getByRole('button', { name: 'Earth & Moon', exact: true }).click();
+		const coordinates = page.getByRole('checkbox', { name: 'Ecliptic axes', exact: true });
+		await expect(coordinates).toBeChecked();
+		await expect(page.locator(`[data-coordinate-origin="${view}"]`)).toBeVisible();
+		await expect(page.getByText('+X: vernal equinox · longitude 0°', { exact: true })).toBeVisible();
+		await expect(page.getByText('+Y: longitude 90°', { exact: true })).toBeVisible();
+		await expect(page.getByText('+Z: ecliptic north', { exact: true })).toBeVisible();
+		await expect(page.locator('.body-labels, .ecliptic-labels, [data-coordinate-axis]')).toHaveCount(0);
+		const canvas = page.getByRole('img');
+		const bounds = (await canvas.boundingBox())!;
+		const { camera, origin } = initialCamera(view, bounds);
+		const image = await canvas.screenshot({ scale: 'css' });
+		for (const [axis, direction] of [['x', new Vector3(1, 0, 0)], ['y', new Vector3(0, 0, -1)], ['z', new Vector3(0, 1, 0)]] as const) {
+			for (const sign of [1, -1]) {
+				const position = labelPosition(camera, direction.clone().multiplyScalar(17.2 * sign * (view === 'earth' ? 0.2 : 1)).add(origin), bounds);
+				const crop = { left: Math.round(position.x) - 20, top: Math.round(position.y) - 12, width: 40, height: 24 };
+				const pixels = await colorPixels(await sharp(image).extract(crop).png().toBuffer(), colors[axis]);
+				expect(pixels.count, `${sign === 1 ? '+' : '−'}${axis.toUpperCase()}`).toBeGreaterThan(10);
+			}
+		}
+		const withBodies = await canvas.screenshot();
+		await page.getByRole('checkbox', { name: 'Body labels', exact: true }).uncheck();
+		const withAxes = await canvas.screenshot();
+		expect(withAxes.equals(withBodies)).toBe(false);
+		await coordinates.uncheck();
+		expect((await canvas.screenshot()).equals(withAxes)).toBe(false);
+		await coordinates.check();
+		expect((await canvas.screenshot()).equals(withAxes)).toBe(true);
+		await canvas.focus();
+		await page.keyboard.press('ArrowUp');
+		expect((await canvas.screenshot()).equals(withAxes)).toBe(false);
+		await page.getByRole('button', { name: 'Reset view', exact: true }).click();
+		expect((await canvas.screenshot()).equals(withAxes)).toBe(true);
+		await expect(coordinates).toBeChecked();
+		await page.getByRole('button', { name: '+1 day', exact: true }).click();
+		await expect(coordinates).toBeChecked();
+		await canvas.screenshot({ path: `test-results/solar-sprites-${view}.png`, scale: 'css' });
+	});
+}
+
+for (const view of ['system', 'earth'] as const) {
+	test(`Sprite text keeps a readable screen size while zooming in the ${view} view`, async ({ page }) => {
+		await page.goto(route);
+		await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+		const input = page.getByLabel('Date & time (UTC)');
+		await input.fill(date.toISOString().slice(0, 19));
+		await input.press('Tab');
+		if (view === 'earth') await page.getByRole('button', { name: 'Earth & Moon', exact: true }).click();
+		const canvas = page.getByRole('img');
+		const color = colors[view === 'system' ? 'sun' : 'earth'];
+		const baseline = await colorPixels(await canvas.screenshot({ scale: 'css' }), color);
+		expect(baseline.count).toBeGreaterThan(20);
+		expect(baseline.height).toBeGreaterThanOrEqual(10);
+		expect(baseline.height).toBeLessThanOrEqual(25);
+		await canvas.focus();
+		for (const [key, steps] of [['+', 4], ['-', 8]] as const) {
+			for (let index = 0; index < steps; index++) await page.keyboard.press(key);
+			const zoomed = await colorPixels(await canvas.screenshot({ scale: 'css' }), color);
+			expect(zoomed.count).toBeGreaterThan(20);
+			expect(Math.abs(zoomed.width - baseline.width)).toBeLessThanOrEqual(3);
+			expect(Math.abs(zoomed.height - baseline.height)).toBeLessThanOrEqual(3);
+		}
+		await page.getByRole('button', { name: 'Reset view', exact: true }).click();
+		const reset = await colorPixels(await canvas.screenshot({ scale: 'css' }), color);
+		expect(reset.count).toBeGreaterThan(20);
+		for (const dimension of ['x', 'y', 'width', 'height'] as const) {
+			expect(Math.abs(reset[dimension] - baseline[dimension])).toBeLessThanOrEqual(1);
+		}
+		await canvas.screenshot({ path: `test-results/solar-sprite-zoom-${view}.png`, scale: 'css' });
+	});
+}
+
+test('the Moon Sprite is depth-occluded by Earth and reappears after rotation', async ({ page }) => {
+	await page.goto(route);
+	await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+	const input = page.getByLabel('Date & time (UTC)');
+	await input.fill(date.toISOString().slice(0, 19));
+	await input.press('Tab');
+	await page.getByRole('button', { name: 'Earth & Moon', exact: true }).click();
+	const canvas = page.getByRole('img');
+	const bounds = (await canvas.boundingBox())!;
+	const { camera, origin } = initialCamera('earth', bounds);
+	const spherical = new Spherical().setFromVector3(camera.position.clone().sub(origin));
+	const moon = new Vector3(...solarState(date).moon).add(new Vector3(0, 0.88, 0));
+	expect((await colorPixels(await canvas.screenshot({ scale: 'css' }), colors.moon)).count).toBeGreaterThan(10);
+	await canvas.focus();
+	for (let index = 0; index < 8; index++) await page.keyboard.press('ArrowDown');
+	spherical.phi += 0.8;
+	let occluded = false;
+	for (let index = 0; index < 64; index++) {
+		await page.keyboard.press('ArrowRight');
+		spherical.theta += 0.1;
+		camera.position.copy(origin).add(new Vector3().setFromSpherical(spherical));
+		camera.lookAt(origin);
+		camera.updateMatrixWorld();
+		const position = labelPosition(camera, moon, bounds);
+		expect(position.x).toBeGreaterThan(20);
+		expect(position.x).toBeLessThan(bounds.width - 20);
+		expect(position.y).toBeGreaterThan(30);
+		expect(position.y).toBeLessThan(bounds.height - 20);
+		const pixels = await colorPixels(await canvas.screenshot({ scale: 'css' }), colors.moon);
+		if (pixels.count === 0) { occluded = true; break; }
+	}
+	expect(occluded).toBe(true);
+	await canvas.screenshot({ path: 'test-results/solar-sprite-occluded.png', scale: 'css' });
+	for (let index = 0; index < 12; index++) await page.keyboard.press('ArrowRight');
+	expect((await colorPixels(await canvas.screenshot({ scale: 'css' }), colors.moon)).count).toBeGreaterThan(10);
+	await page.getByRole('button', { name: 'Reset view', exact: true }).click();
+	expect((await colorPixels(await canvas.screenshot({ scale: 'css' }), colors.moon)).count).toBeGreaterThan(10);
+	await page.getByRole('checkbox', { name: 'Body labels', exact: true }).uncheck();
+	expect((await colorPixels(await canvas.screenshot({ scale: 'css' }), colors.moon)).count).toBe(0);
+	await page.getByRole('checkbox', { name: 'Body labels', exact: true }).check();
+	expect((await colorPixels(await canvas.screenshot({ scale: 'css' }), colors.moon)).count).toBeGreaterThan(10);
+});
+
+test('Earth’s rotation axis and equator render and toggle independently', async ({ page }) => {
+	await page.goto(route);
+	await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+	await page.getByRole('button', { name: 'Pause', exact: true }).click();
+	await page.getByRole('button', { name: 'Earth & Moon', exact: true }).click();
+	await page.getByRole('checkbox', { name: 'Orbit paths', exact: true }).uncheck();
+	await page.getByRole('checkbox', { name: 'Body labels', exact: true }).uncheck();
+	const axis = page.getByRole('checkbox', { name: 'Rotation axis', exact: true });
+	const equator = page.getByRole('checkbox', { name: 'Equator', exact: true });
+	await expect(axis).toBeChecked();
+	await expect(equator).toBeChecked();
+	const canvas = page.getByRole('img');
+	const both = await canvas.screenshot();
+	await axis.uncheck();
+	const equatorOnly = await canvas.screenshot();
+	expect(equatorOnly.equals(both)).toBe(false);
+	await equator.uncheck();
+	const neither = await canvas.screenshot();
+	expect(neither.equals(equatorOnly)).toBe(false);
+	await axis.check();
+	const axisOnly = await canvas.screenshot();
+	expect(axisOnly.equals(neither)).toBe(false);
+	await equator.check();
+	expect((await canvas.screenshot()).equals(both)).toBe(true);
+	await page.getByRole('button', { name: '+1 day', exact: true }).click();
+	await page.getByRole('button', { name: 'Reset view', exact: true }).click();
+	await expect(axis).toBeChecked();
+	await expect(equator).toBeChecked();
+	await expect(page.locator('#earth-guides-note')).toContainText('arrow pointing north');
+	await expect(page.locator('#earth-guides-note')).toContainText('23.4°');
+	await page.screenshot({ path: 'test-results/solar-earth-guides.png', fullPage: true });
+});
+
+test('Sprite textures use high resolution and update body names only when language changes', async ({ page }) => {
+	await page.addInitScript(() => {
+		const records: TextureDraw[] = [];
+		(window as InstrumentedWindow).labelTextureDraws = records;
+		const fillText = CanvasRenderingContext2D.prototype.fillText;
+		CanvasRenderingContext2D.prototype.fillText = function (...args: Parameters<typeof fillText>) {
+			records.push({ text: args[0], width: this.canvas.width, height: this.canvas.height, font: this.font });
+			return fillText.apply(this, args);
+		};
+	});
+	await page.goto(route);
+	await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+	await expect.poll(() => page.evaluate(() => (window as InstrumentedWindow).labelTextureDraws.length)).toBe(9);
+	const draws = await page.evaluate(() => (window as InstrumentedWindow).labelTextureDraws);
+	expect(draws.map(({ text }) => text).sort()).toEqual(['Sun', 'Earth', 'Moon', '+X', '−X', '+Y', '−Y', '+Z', '−Z'].sort());
+	for (const draw of draws) {
+		expect(draw.height).toBe(96);
+		expect(draw.width).toBeGreaterThanOrEqual(4 * 30);
+		expect(draw.font).toBe('13px monospace');
+	}
+	await page.getByRole('button', { name: '+1 day', exact: true }).click();
+	expect(await page.evaluate(() => (window as InstrumentedWindow).labelTextureDraws.length)).toBe(9);
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
+	await page.getByRole('radio', { name: '中文', exact: true }).click();
+	await page.keyboard.press('Escape');
+	const chinese = await page.evaluate(() => (window as InstrumentedWindow).labelTextureDraws.slice(9));
+	expect(chinese.map(({ text }) => text)).toEqual(['太阳', '地球', '月球']);
+	for (const draw of chinese) expect(draw.height).toBe(96);
+	await page.getByRole('button', { name: '+1 天', exact: true }).click();
+	expect(await page.evaluate(() => (window as InstrumentedWindow).labelTextureDraws.length)).toBe(12);
+	await page.getByRole('button', { name: '地月视图', exact: true }).click();
+	await page.getByRole('img').screenshot({ path: 'test-results/solar-sprites-chinese.png', scale: 'css' });
+});
+
+test('the time-speed menu stays stable during live updates', async ({ page }) => {
+	await page.goto(route);
+	await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+	const activity = await page.evaluateHandle(() => {
+		const counts = { updates: 0, optionMutations: 0 };
+		new MutationObserver(() => { counts.updates++; }).observe(document.querySelector('[data-sun-distance]')!, { childList: true });
+		new MutationObserver((records) => { counts.optionMutations += records.length; }).observe(document.querySelector('#solar-speed')!, { childList: true, subtree: true, characterData: true });
+		return counts;
+	});
+	const speed = page.getByRole('combobox', { name: 'Time speed', exact: true });
+	await speed.click();
+	await expect.poll(() => activity.evaluate((counts) => counts.updates)).toBeGreaterThanOrEqual(4);
+	expect(await activity.evaluate((counts) => counts.optionMutations)).toBe(0);
+	await page.keyboard.press('Escape');
+	await expect(speed).toHaveValue('1');
+	await speed.selectOption('3600');
+	await expect(speed).toHaveValue('3600');
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'simulation');
+	await page.getByRole('button', { name: 'Pause', exact: true }).click();
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
+	await page.getByRole('radio', { name: '中文', exact: true }).click();
+	await page.keyboard.press('Escape');
+	const translatedSpeed = page.getByRole('combobox', { name: '时间速度', exact: true });
+	await expect(translatedSpeed).toHaveValue('3600');
+	await expect(translatedSpeed.locator('option').nth(1)).toHaveText('每秒 1 小时');
+	await translatedSpeed.selectOption('86400');
+	await page.getByRole('button', { name: '继续', exact: true }).click();
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'simulation');
+	await page.getByRole('button', { name: '回到此刻', exact: true }).click();
+	await expect(translatedSpeed).toHaveValue('1');
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'live');
+});
+
+test('UTC time travel, stepping, playback, pause and returning to now work', async ({ page }) => {
+	await page.goto(route);
+	const input = page.getByLabel('Date & time (UTC)');
+	await input.fill('2024-04-08T18:21:00');
+	await input.press('Tab');
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'paused');
+	await expect(page.locator('[data-phase]')).toHaveText('New Moon');
+	await expect(page.locator('[data-illumination]')).toHaveText('0.0%');
+	await page.getByRole('button', { name: '+1 day', exact: true }).click();
+	await expect(input).toHaveValue('2024-04-09T18:21');
+	await page.getByRole('button', { name: '−1 day', exact: true }).click();
+	await expect(input).toHaveValue('2024-04-08T18:21');
+	await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption('86400');
+	await page.getByRole('button', { name: 'Resume', exact: true }).click();
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'simulation');
+	await expect.poll(async () => Date.parse(`${await input.inputValue()}Z`)).toBeGreaterThan(Date.UTC(2024, 3, 8, 18, 21));
+	await page.getByRole('button', { name: 'Pause', exact: true }).click();
+	const paused = await input.inputValue();
+	await page.getByRole('button', { name: 'Reset view' }).click();
+	await expect(input).toHaveValue(paused);
+	await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Back to now' }).click();
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'live');
+	await expect(page.getByRole('combobox', { name: 'Time speed', exact: true })).toHaveValue('1');
+});
+
+test('date limits and invalid dates are handled without breaking the viewer', async ({ page }) => {
+	await page.goto(route);
+	const input = page.getByLabel('Date & time (UTC)');
+	await input.fill('1899-12-31T12:00');
+	await input.press('Tab');
+	await expect(input).toHaveAttribute('aria-invalid', 'true');
+	await expect(page.getByRole('alert')).toBeVisible();
+	await page.getByRole('button', { name: 'Back to now' }).click();
+	await expect(page.getByRole('alert')).toBeHidden();
+	await input.fill('1900-01-01T00:00');
+	await input.press('Tab');
+	await expect(page.getByRole('button', { name: '−1 day', exact: true })).toBeDisabled();
+	await input.fill('2100-12-31T23:59:59');
+	await input.press('Tab');
+	await expect(page.getByRole('button', { name: '+1 day', exact: true })).toBeDisabled();
+	await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption('86400');
+	await page.getByRole('button', { name: 'Resume', exact: true }).click();
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'paused');
+	await expect(input).toHaveValue('2100-12-31T23:59:59');
+});
+
+for (const width of [320, 390]) {
+	test(`the observatory fits a ${width}px screen and supports Chinese and dark mode`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 844 });
+		await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+		await page.goto(route);
+		await page.getByRole('button', { name: 'Settings', exact: true }).click();
+		await page.getByRole('radio', { name: '中文', exact: true }).click();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('heading', { level: 1, name: '太阳、地球与月球', exact: true })).toBeVisible();
+		await expect(page.locator('#solar-speed option').first()).toHaveText('实时');
+		await expect(page.locator('[data-phase]')).not.toHaveText('—');
+		await expect(page.getByRole('img')).toHaveAccessibleName('可交互的太阳、地球与月球 3D 视图');
+		await page.getByRole('button', { name: '地月视图', exact: true }).click();
+		await expect(page.getByRole('button', { name: '地月视图', exact: true })).toHaveAttribute('aria-pressed', 'true');
+		const axis = page.getByRole('checkbox', { name: '自转轴', exact: true });
+		const equator = page.getByRole('checkbox', { name: '赤道', exact: true });
+		await expect(axis).toBeChecked();
+		await expect(equator).toBeChecked();
+		await axis.uncheck();
+		await equator.uncheck();
+		await axis.check();
+		await equator.check();
+		await expect(page.locator('#earth-guides-note [data-ui-lang="zh"]')).toBeVisible();
+		const coordinates = page.getByRole('checkbox', { name: '黄道坐标轴', exact: true });
+		await expect(coordinates).toBeChecked();
+		await expect(page.getByText('+Z：黄道北方向', { exact: true })).toBeVisible();
+		await expect(page.locator('[data-coordinate-origin="earth"]')).toBeVisible();
+		await page.getByRole('button', { name: '暂停', exact: true }).click();
+		await expect(page.locator('.body-labels, .ecliptic-labels, [data-coordinate-axis]')).toHaveCount(0);
+		const canvas = page.getByRole('img');
+		const withAxes = await canvas.screenshot();
+		await coordinates.uncheck();
+		expect((await canvas.screenshot()).equals(withAxes)).toBe(false);
+		await coordinates.check();
+		expect((await canvas.screenshot()).equals(withAxes)).toBe(true);
+		const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
+		expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);
+		await page.screenshot({ path: `test-results/solar-mobile-${width}.png`, fullPage: true });
+	});
+}
+
+test('astronomical readouts and time controls remain available without WebGL', async ({ page }) => {
+	await page.addInitScript(() => {
+		const original = HTMLCanvasElement.prototype.getContext;
+		HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: Parameters<typeof original>) {
+			if (String(args[0]).includes('webgl')) return null;
+			return original.apply(this, args);
+		} as typeof original;
+	});
+	await page.goto(route);
+	await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'unavailable');
+	await expect(page.getByText('3D rendering is unavailable in this browser.', { exact: false })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'System view', exact: true })).toBeDisabled();
+	await expect(page.getByRole('checkbox', { name: 'Rotation axis', exact: true })).toBeDisabled();
+	await expect(page.getByRole('checkbox', { name: 'Equator', exact: true })).toBeDisabled();
+	await expect(page.getByRole('checkbox', { name: 'Ecliptic axes', exact: true })).toBeDisabled();
+	await expect(page.locator('.body-labels, .ecliptic-labels, [data-body], [data-coordinate-axis]')).toHaveCount(0);
+	await expect(page.getByRole('checkbox', { name: 'Body labels', exact: true })).toBeDisabled();
+	await expect(page.locator('[data-moon-distance]')).toHaveText(/[0-9]/);
+	await page.getByRole('button', { name: '+1 day', exact: true }).click();
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'paused');
+});

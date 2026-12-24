@@ -57,6 +57,130 @@ type SurfaceWindow = Window & typeof globalThis & {
 	surfaceDisposals: number;
 };
 
+for (const width of [1280, 320, 390]) {
+	test(`fullscreen fits the scene and shows the simulated UTC time at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 844 });
+		const failures: string[] = [];
+		page.on('pageerror', (failure) => failures.push(failure.message));
+		await page.goto(route);
+		await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+		const input = page.getByLabel('Date & time (UTC)');
+		await input.fill(date.toISOString().slice(0, 19));
+		await input.press('Tab');
+		if (width === 390) {
+			await page.getByRole('button', { name: 'Settings', exact: true }).click();
+			await page.getByRole('radio', { name: '中文', exact: true }).click();
+			await page.keyboard.press('Escape');
+		}
+		const enter = width === 390 ? '全屏' : 'Fullscreen';
+		const exit = width === 390 ? '退出全屏' : 'Exit fullscreen';
+		const earth = width === 390 ? '地月视图' : 'Earth & Moon';
+		const reset = width === 390 ? '重置视角' : 'Reset view';
+		const viewport = page.locator('.viewport');
+		const canvas = viewport.locator('canvas');
+		const time = viewport.locator('[data-fullscreen-time]');
+		await expect(time).toBeHidden();
+		const originalBounds = (await viewport.boundingBox())!;
+		await page.getByRole('button', { name: enter, exact: true }).click();
+		await expect.poll(() => viewport.evaluate((node) => document.fullscreenElement === node)).toBe(true);
+		await expect(time).toBeVisible();
+		await expect(time).toHaveText('2024-04-08 18:21:00 UTC');
+		await expect(time).toHaveAttribute('datetime', date.toISOString());
+		await expect(page.getByRole('button', { name: exit, exact: true })).toHaveAttribute('aria-pressed', 'true');
+		await expect.poll(async () => (await viewport.boundingBox())!.height).toBe(844);
+		const bounds = (await viewport.boundingBox())!;
+		expect(bounds).toEqual({ x: 0, y: 0, width, height: 844 });
+		expect(await canvas.boundingBox()).toEqual(bounds);
+		for (const selector of ['.scene-toolbar', '.scene-bottom', '[data-fullscreen-time]', '[data-fullscreen]']) {
+			const control = (await viewport.locator(selector).boundingBox())!;
+			expect(control.x).toBeGreaterThanOrEqual(0);
+			expect(control.y).toBeGreaterThanOrEqual(0);
+			expect(control.x + control.width).toBeLessThanOrEqual(width);
+			expect(control.y + control.height).toBeLessThanOrEqual(844);
+		}
+		await page.getByRole('button', { name: earth, exact: true }).click();
+		await expect(page.getByRole('button', { name: earth, exact: true })).toHaveAttribute('aria-pressed', 'true');
+		await canvas.focus();
+		const before = await canvas.screenshot();
+		await page.keyboard.press('+');
+		expect((await canvas.screenshot()).equals(before)).toBe(false);
+		await page.getByRole('button', { name: reset, exact: true }).click();
+		await page.mouse.move(0, 0);
+		await viewport.screenshot({ path: `test-results/solar-fullscreen-${width}.png` });
+		await page.getByRole('button', { name: exit, exact: true }).click();
+		await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+		await expect(time).toBeHidden();
+		await expect(page.getByRole('button', { name: enter, exact: true })).toHaveAttribute('aria-pressed', 'false');
+		await expect.poll(async () => (await viewport.boundingBox())!.height).toBe(originalBounds.height);
+		await expect(input).toHaveValue('2024-04-08T18:21');
+		await expect(page.getByRole('button', { name: earth, exact: true })).toHaveAttribute('aria-pressed', 'true');
+		await page.getByRole('button', { name: enter, exact: true }).click();
+		await expect(time).toBeVisible();
+		// Headless Chromium does not route synthetic Escape through browser UI.
+		await page.evaluate(() => document.exitFullscreen());
+		await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+		await expect(time).toBeHidden();
+		await expect(page.getByRole('button', { name: enter, exact: true })).toHaveAttribute('aria-pressed', 'false');
+		expect(failures).toEqual([]);
+	});
+}
+
+test('fullscreen time follows real time and accelerated playback', async ({ page }) => {
+	await page.goto(route);
+	const time = page.locator('[data-fullscreen-time]');
+	await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
+	await expect(time).toBeVisible();
+	const initial = Date.parse((await time.getAttribute('datetime'))!);
+	await expect.poll(async () => Date.parse((await time.getAttribute('datetime'))!)).toBeGreaterThan(initial + 500);
+	await page.getByRole('button', { name: 'Exit fullscreen', exact: true }).click();
+	const input = page.getByLabel('Date & time (UTC)');
+	await input.fill(date.toISOString().slice(0, 19));
+	await input.press('Tab');
+	await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption('86400');
+	await page.getByRole('button', { name: 'Resume', exact: true }).click();
+	await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
+	await expect(time).toBeVisible();
+	const accelerated = Date.parse((await time.getAttribute('datetime'))!);
+	await expect.poll(async () => Date.parse((await time.getAttribute('datetime'))!)).toBeGreaterThan(accelerated + 3_600_000);
+	await page.getByRole('button', { name: 'Exit fullscreen', exact: true }).click();
+	await page.getByRole('button', { name: 'Pause', exact: true }).click();
+	const paused = await time.getAttribute('datetime');
+	await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
+	await expect(time).toHaveAttribute('datetime', paused!);
+	await page.getByRole('button', { name: 'Reset view', exact: true }).click();
+	await expect(time).toHaveAttribute('datetime', paused!);
+	await page.getByRole('button', { name: 'Exit fullscreen', exact: true }).click();
+});
+
+test('fullscreen handles unavailable browsers and denied requests', async ({ page }) => {
+	await page.addInitScript(() => {
+		const original = HTMLElement.prototype.requestFullscreen;
+		let attempts = 0;
+		HTMLElement.prototype.requestFullscreen = function (options) {
+			if (++attempts === 1) return Promise.reject(new DOMException('Denied', 'NotAllowedError'));
+			return original.call(this, options);
+		};
+	});
+	const failures: string[] = [];
+	page.on('pageerror', (failure) => failures.push(failure.message));
+	await page.goto(route);
+	const button = page.getByRole('button', { name: 'Fullscreen', exact: true });
+	await button.click();
+	await expect(page.locator('[data-fullscreen-error]')).toBeVisible();
+	await expect(button).toHaveAttribute('aria-pressed', 'false');
+	await expect(page.locator('[data-fullscreen-time]')).toBeHidden();
+	await button.click();
+	await expect(page.locator('[data-fullscreen-time]')).toBeVisible();
+	await expect(page.locator('[data-fullscreen-error]')).toBeHidden();
+	await page.getByRole('button', { name: 'Exit fullscreen', exact: true }).click();
+	expect(failures).toEqual([]);
+	await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
+	await page.reload();
+	await expect(button).toBeDisabled();
+	await expect(button).toHaveAttribute('title', 'Fullscreen is unavailable in this browser');
+	await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+});
+
 for (const width of [1280, 390]) {
 	test(`detailed local surface maps load while paused and render close up at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });
@@ -516,6 +640,9 @@ for (const { view, width } of (['system', 'earth'] as const).flatMap((view) => [
 		const { camera, origin } = initialCamera(view, bounds);
 		const bodyLabels = page.getByRole('checkbox', { name: 'Body labels', exact: true });
 		await bodyLabels.uncheck();
+		await coordinates.uncheck();
+		const withoutAxes = await canvas.screenshot({ scale: 'css' });
+		await coordinates.check();
 		const image = await canvas.screenshot({ path: `test-results/solar-sprites-${view}-${width}-axes.png`, scale: 'css' });
 		for (const [axis, direction] of [['x', new Vector3(1, 0, 0)], ['y', new Vector3(0, 0, -1)], ['z', new Vector3(0, 1, 0)]] as const) {
 			for (const sign of [1, -1]) {
@@ -527,8 +654,18 @@ for (const { view, width } of (['system', 'earth'] as const).flatMap((view) => [
 				expect(position.y).toBeGreaterThan(12);
 				expect(position.y).toBeLessThan(bounds.height - 12);
 				const crop = { left: Math.round(position.x) - 20, top: Math.round(position.y) - 12, width: 40, height: 24 };
+				const label = `${sign === 1 ? '+' : '−'}${axis.toUpperCase()}`;
 				const pixels = await colorPixels(await sharp(image).extract(crop).png().toBuffer(), colors[axis]);
-				expect(pixels.count, `${sign === 1 ? '+' : '−'}${axis.toUpperCase()}`).toBeGreaterThan(10);
+				expect(pixels.count, label).toBeGreaterThan(0);
+				// Filtered Sprite text can be clear without many fully opaque pixels.
+				const textCrop = { left: crop.left + 10, top: crop.top + 6, width: 20, height: 12 };
+				const text = await sharp(image).extract(textCrop).removeAlpha().raw().toBuffer();
+				const background = await sharp(withoutAxes).extract(textCrop).removeAlpha().raw().toBuffer();
+				let contrastingPixels = 0;
+				for (let index = 0; index < text.length; index += 3) {
+					if ([0, 1, 2].some((channel) => text[index + channel] - background[index + channel] > 48)) contrastingPixels++;
+				}
+				expect(contrastingPixels, `${label} text contrast`).toBeGreaterThan(20);
 			}
 		}
 		await bodyLabels.check();

@@ -7,6 +7,8 @@ const text = {
 	title: ['ORBITAL OBSERVATORY', '轨道天文台'],
 	live: ['Live', '实时'], paused: ['Paused', '已暂停'], simulation: ['Time travel', '时间旅行'],
 	system: ['System view', '全景视图'], earth: ['Earth & Moon', '地月视图'],
+	fullscreen: ['Fullscreen', '全屏'], exitFullscreen: ['Exit fullscreen', '退出全屏'],
+	fullscreenError: ['Unable to enter fullscreen. Check your browser permissions.', '无法进入全屏，请检查浏览器权限。'],
 	reset: ['Reset view', '重置视角'], hint: ['Drag to orbit · Scroll or pinch to zoom · Arrow keys to rotate, + / − to zoom', '拖动旋转 · 滚轮或双指缩放 · 方向键旋转，+ / − 缩放'],
 	timeControls: ['Time controls', '时间控制'], legendControls: ['Layers & guides', '图例与说明'],
 	time: ['Date & time (UTC)', '日期与时间（UTC）'], now: ['Back to now', '回到此刻'],
@@ -49,10 +51,13 @@ const text = {
 			<solar-observatory>
 				<section class="viewport" aria-label="Orbital observatory">
 					<div class="scene-toolbar">
-						<span class="status" data-mode="live">
-							<i aria-hidden="true"></i>
-							{(['live', 'paused', 'simulation'] as const).map((key) => <span data-status={key} hidden={key !== 'live'}>{text[key].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>)}
-						</span>
+						<div class="scene-status">
+							<span class="status" data-mode="live">
+								<i aria-hidden="true"></i>
+								{(['live', 'paused', 'simulation'] as const).map((key) => <span data-status={key} hidden={key !== 'live'}>{text[key].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>)}
+							</span>
+							<time class="fullscreen-time" data-fullscreen-time aria-label="Simulation time (UTC)" hidden></time>
+						</div>
 						<div class="view-buttons" role="group" aria-label="Camera view">
 							<button type="button" data-view="system" aria-pressed="true">{text.system.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
 							<button type="button" data-view="earth" aria-pressed="false">{text.earth.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
@@ -65,8 +70,15 @@ const text = {
 					</div>
 					<div class="scene-bottom">
 						<p id="scene-hint">{text.hint.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
-						<button type="button" data-reset>{text.reset.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
+						<div class="scene-actions">
+							<button type="button" data-reset>{text.reset.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
+							<button type="button" data-fullscreen aria-pressed="false">
+								<span data-enter-fullscreen>{text.fullscreen.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>
+								<span data-exit-fullscreen hidden>{text.exitFullscreen.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>
+							</button>
+						</div>
 					</div>
+					<p class="fullscreen-error" data-fullscreen-error role="alert" hidden>{text.fullscreenError.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
 				</section>
 
 				<section class="control-panel time-panel" aria-label="Time controls">
@@ -155,6 +167,12 @@ const text = {
 	.viewport { position: relative; display: grid; grid-template-rows: auto clamp(340px, 48vw, 500px) auto; background: #171522; color: #f3e3d3; border: 2px solid var(--line); border-radius: var(--radius); box-shadow: 4px 4px 0 var(--shadow); overflow: hidden; }
 	.scene-toolbar, .scene-bottom { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.2rem; pointer-events: none; }
 	.scene-toolbar { grid-row: 1; }
+	.scene-status { display: flex; flex-direction: column; gap: 0.4rem; }
+	.fullscreen-time { font: 0.8rem monospace; white-space: nowrap; text-shadow: 0 1px 4px #171522, 0 0 8px #171522; }
+	:global(:root:has(solar-observatory .viewport:fullscreen)) { scrollbar-gutter: auto; }
+	.viewport:fullscreen { width: 100vw; height: 100vh; box-sizing: border-box; grid-template-rows: auto minmax(0, 1fr) auto; border: 0; border-radius: 0; box-shadow: none; }
+	.viewport:fullscreen .scene-toolbar { flex-wrap: wrap; }
+	.fullscreen-error { position: absolute; z-index: 2; top: 4rem; left: 1rem; right: 1rem; padding: 0.75rem; font-size: 0.8rem; background: #171522; }
 	.status { display: inline-flex; align-items: center; gap: 0.5rem; font: 0.8rem monospace; white-space: nowrap; text-shadow: 0 1px 4px #171522, 0 0 8px #171522; }
 	.status i { width: 7px; height: 7px; background: #a8d8aa; border-radius: 50%; }
 	.status[data-mode="paused"] i { background: #f0be80; }
@@ -173,6 +191,7 @@ const text = {
 	.scene-message { position: absolute; top: 38%; left: 10%; right: 10%; text-align: center; background: #171522; padding: 1rem; }
 	.scene-bottom { grid-row: 3; }
 	.scene-bottom p { font-size: 0.75rem; color: #d2c4d8; margin: 0; max-width: 70%; text-shadow: 0 1px 4px #171522, 0 0 8px #171522; }
+	.scene-actions { display: flex; gap: 0.5rem; flex-shrink: 0; }
 	.scene-bottom button { flex-shrink: 0; }
 	.control-panel { margin-top: 1.25rem; padding: 1.2rem; background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius); box-shadow: 4px 4px 0 var(--shadow); }
 	.control-panel h2 { font-size: 1.05rem; margin: 0 0 1rem; }
@@ -216,8 +235,10 @@ const text = {
 		main { padding: 1.5rem 0; }
 		h1 { font-size: 1.85rem; }
 		.scene-toolbar, .scene-bottom { padding: 0.75rem; gap: 0.5rem; }
-		.view-buttons button { font-size: 0.75rem; padding: 0.35rem 0.45rem; }
-		.scene-bottom p { max-width: 65%; }
+		.view-buttons button, .scene-actions button { font-size: 0.75rem; padding: 0.35rem 0.45rem; }
+		.scene-bottom { flex-wrap: wrap; }
+		.scene-bottom p { max-width: none; flex-basis: 100%; }
+		.scene-actions { margin-left: auto; }
 		.control-panel { padding: 0.85rem; }
 		.time-fields, .guide-groups { grid-template-columns: 1fr; }
 		.time-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }

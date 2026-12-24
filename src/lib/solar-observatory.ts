@@ -304,6 +304,11 @@ class SolarObservatory extends HTMLElement {
 		const error = this.querySelector<HTMLElement>('#time-error')!;
 		const pauseButton = this.querySelector<HTMLButtonElement>('[data-pause]')!;
 		const status = this.querySelector<HTMLElement>('.status')!;
+		const viewport = this.querySelector<HTMLElement>('.viewport')!;
+		const fullscreenButton = this.querySelector<HTMLButtonElement>('[data-fullscreen]')!;
+		const fullscreenTime = this.querySelector<HTMLTimeElement>('[data-fullscreen-time]')!;
+		const fullscreenError = this.querySelector<HTMLElement>('[data-fullscreen-error]')!;
+		fullscreenButton.disabled = !document.fullscreenEnabled;
 		const labelsInput = this.querySelector<HTMLInputElement>('[data-labels]')!;
 		const labelVisibility = { system: labelsInput.checked, earth: false };
 		let view: 'system' | 'earth' = 'system';
@@ -368,10 +373,15 @@ class SolarObservatory extends HTMLElement {
 			this.querySelector('.time-panel')!.setAttribute('aria-label', lang === 'zh' ? '时间控制' : 'Time controls');
 			this.querySelector('.legend-panel')!.setAttribute('aria-label', lang === 'zh' ? '图例与说明' : 'Layers & guides');
 			this.querySelector('.view-buttons')!.setAttribute('aria-label', lang === 'zh' ? '相机视角' : 'Camera view');
+			fullscreenTime.setAttribute('aria-label', lang === 'zh' ? '模拟时间（UTC）' : 'Simulation time (UTC)');
+			fullscreenButton.title = document.fullscreenEnabled ? '' : lang === 'zh' ? '此浏览器不支持全屏' : 'Fullscreen is unavailable in this browser';
 			updateReadouts();
 		};
 		const updateControls = () => {
-			if (document.activeElement !== dateInput && error.hidden) dateInput.value = new Date(time).toISOString().slice(0, 19);
+			const isoTime = new Date(time).toISOString();
+			fullscreenTime.dateTime = isoTime;
+			fullscreenTime.textContent = `${isoTime.slice(0, 19).replace('T', ' ')} UTC`;
+			if (document.activeElement !== dateInput && error.hidden) dateInput.value = isoTime.slice(0, 19);
 			const mode = paused ? 'paused' : live ? 'live' : 'simulation';
 			status.dataset.mode = mode;
 			this.querySelectorAll<HTMLElement>('[data-status]').forEach((element) => { element.hidden = element.dataset.status !== mode; });
@@ -457,6 +467,25 @@ class SolarObservatory extends HTMLElement {
 			scene?.view(view);
 		}, { signal }));
 		this.querySelector('[data-reset]')!.addEventListener('click', () => scene?.reset(), { signal });
+		fullscreenButton.addEventListener('click', async () => {
+			fullscreenError.hidden = true;
+			try {
+				if (document.fullscreenElement === viewport) await document.exitFullscreen();
+				else await viewport.requestFullscreen();
+			} catch {
+				fullscreenError.hidden = false;
+			}
+		}, { signal });
+		document.addEventListener('fullscreenchange', () => {
+			const active = document.fullscreenElement === viewport;
+			fullscreenButton.setAttribute('aria-pressed', String(active));
+			this.querySelector<HTMLElement>('[data-enter-fullscreen]')!.hidden = active;
+			this.querySelector<HTMLElement>('[data-exit-fullscreen]')!.hidden = !active;
+			fullscreenTime.hidden = !active;
+			fullscreenError.hidden = true;
+			updateControls();
+			requestRender();
+		}, { signal });
 		this.querySelector<HTMLInputElement>('[data-orbits]')!.addEventListener('change', (event) => scene?.orbits((event.target as HTMLInputElement).checked), { signal });
 		this.querySelector<HTMLInputElement>('[data-axis]')!.addEventListener('change', (event) => scene?.axis((event.target as HTMLInputElement).checked), { signal });
 		this.querySelector<HTMLInputElement>('[data-equator]')!.addEventListener('change', (event) => scene?.equator((event.target as HTMLInputElement).checked), { signal });

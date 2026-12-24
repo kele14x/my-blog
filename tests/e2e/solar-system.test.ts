@@ -7,14 +7,16 @@ const route = '/projects/orbital-observatory/';
 const date = new Date('2024-04-08T18:21:00Z');
 const colors = { sun: [255, 212, 155], earth: [179, 224, 233], moon: [226, 221, 235], x: [255, 146, 126], y: [155, 221, 156], z: [174, 185, 255] };
 
-async function colorPixels(image: Buffer, color: number[]) {
+async function colorPixels(image: Buffer, color: number[], background?: Buffer) {
 	const { data, info } = await sharp(image).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+	const backdrop = background ? await sharp(background).ensureAlpha().raw().toBuffer() : undefined;
 	let count = 0;
 	let left = info.width;
 	let right = -1;
 	let top = info.height;
 	let bottom = -1;
 	for (let index = 0; index < data.length; index += 4) {
+		if (backdrop && [0, 1, 2].every((channel) => data[index + channel] === backdrop[index + channel])) continue;
 		// Linear texture filtering blends the one-pixel outline at subpixel positions.
 		if (color.some((value, channel) => Math.abs(data[index + channel] - value) > 12)) continue;
 		count++;
@@ -46,6 +48,156 @@ function labelPosition(camera: PerspectiveCamera, position: Vector3, bounds: { w
 type TextureDraw = { text: string; width: number; height: number; font: string };
 type InstrumentedWindow = Window & typeof globalThis & { labelTextureDraws: TextureDraw[] };
 type FrameWindow = Window & typeof globalThis & { observatoryFrames: number[] };
+type SkyWindow = Window & typeof globalThis & {
+	skyFaces: { face: number; width: number; height: number; stars: number; brightest: number }[];
+	skyDisposed: boolean;
+};
+type SurfaceWindow = Window & typeof globalThis & {
+	surfaceUploads: { source: string; width: number; height: number }[];
+	surfaceDisposals: number;
+};
+
+for (const width of [1280, 390]) {
+	test(`detailed local surface maps load while paused and render close up at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.addInitScript(() => {
+			const target = window as SurfaceWindow;
+			target.surfaceUploads = [];
+			target.surfaceDisposals = 0;
+			const textures = new Set<WebGLTexture>();
+			const upload = WebGL2RenderingContext.prototype.texSubImage2D;
+			WebGL2RenderingContext.prototype.texSubImage2D = function (...args: unknown[]) {
+				const image = args[args.length - 1];
+				if (image instanceof HTMLImageElement && image.src.includes('/images/orbital-observatory/')) {
+					textures.add(this.getParameter(this.TEXTURE_BINDING_2D));
+					target.surfaceUploads.push({ source: image.src, width: image.naturalWidth, height: image.naturalHeight });
+				}
+				Reflect.apply(upload, this, args);
+			};
+			const dispose = WebGL2RenderingContext.prototype.deleteTexture;
+			WebGL2RenderingContext.prototype.deleteTexture = function (texture) {
+				if (texture && textures.delete(texture)) target.surfaceDisposals++;
+				dispose.call(this, texture);
+			};
+		});
+		let release!: () => void;
+		const hold = new Promise<void>((resolve) => { release = resolve; });
+		const requests: string[] = [];
+		await page.route('**/images/orbital-observatory/*.webp', async (request) => {
+			requests.push(request.request().url());
+			await hold;
+			await request.continue();
+		});
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		await page.goto(route, { waitUntil: 'domcontentloaded' });
+		await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+		await page.locator('#solar-time').fill('2024-03-25T07:00');
+		await page.locator('#solar-time').dispatchEvent('change');
+		await expect(page.locator('[data-pause]')).toHaveAttribute('aria-pressed', 'true');
+		await page.addStyleTag({ content: '.lofi-grain, .lofi-vignette { display: none !important; }' });
+		for (const selector of ['[data-orbits]', '[data-axis]', '[data-equator]', '[data-coordinates]']) {
+			await page.locator(selector).uncheck();
+		}
+		const canvas = page.locator('solar-observatory canvas');
+		await canvas.focus();
+		for (let index = 0; index < 18; index++) await page.keyboard.press('+');
+		const before = await canvas.screenshot();
+		await expect.poll(() => requests.length).toBe(3);
+		release();
+		await expect.poll(() => page.evaluate(() => (window as SurfaceWindow).surfaceUploads.some(({ source }) => source.endsWith('/sun.webp')))).toBe(true);
+		await page.mouse.move(0, 0);
+		const sun = await canvas.screenshot({ path: `test-results/solar-surfaces-${width}-sun.png` });
+		expect(sun.equals(before)).toBe(false);
+		await page.getByRole('button', { name: 'Earth & Moon', exact: true }).click();
+		await expect.poll(() => page.evaluate(() => (window as SurfaceWindow).surfaceUploads.length)).toBe(3);
+		const uploads = await page.evaluate(() => (window as SurfaceWindow).surfaceUploads);
+		expect(uploads.map(({ source }) => new URL(source).pathname).sort()).toEqual(['earth', 'moon', 'sun'].map((body) => `/images/orbital-observatory/${body}.webp`));
+		for (const upload of uploads) expect([upload.width, upload.height]).toEqual([2048, 1024]);
+		await canvas.focus();
+		for (let index = 0; index < 20; index++) await page.keyboard.press('+');
+		await page.mouse.move(0, 0);
+		await canvas.screenshot({ path: `test-results/solar-surfaces-${width}-earth-moon.png` });
+		const credit = page.locator('.texture-credit');
+		await expect(credit.getByRole('link', { name: 'Solar System Scope', exact: true })).toHaveAttribute('href', 'https://www.solarsystemscope.com/textures/');
+		await expect(credit.getByRole('link', { name: 'CC BY 4.0', exact: true })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/');
+		expect(requests).toHaveLength(3);
+		expect(errors).toEqual([]);
+		await page.locator('solar-observatory').evaluate((element) => element.remove());
+		expect(await page.evaluate(() => (window as SurfaceWindow).surfaceDisposals)).toBe(3);
+	});
+}
+
+for (const width of [1280, 390]) {
+	test(`a dim procedural skybox stays distant in both views at ${width}px`, async ({ page }) => {
+		await page.addInitScript(() => {
+			const target = window as SkyWindow;
+			target.skyFaces = [];
+			target.skyDisposed = false;
+			let sky: WebGLTexture | null = null;
+			const upload = WebGL2RenderingContext.prototype.texSubImage2D;
+			WebGL2RenderingContext.prototype.texSubImage2D = function (...args: unknown[]) {
+				const face = Number(args[0]);
+				const image = args[args.length - 1];
+				if (face >= this.TEXTURE_CUBE_MAP_POSITIVE_X && face <= this.TEXTURE_CUBE_MAP_NEGATIVE_Z && image instanceof HTMLCanvasElement && image.width === 1024 && image.height === 1024) {
+					sky = this.getParameter(this.TEXTURE_BINDING_CUBE_MAP);
+					const pixels = image.getContext('2d')!.getImageData(0, 0, image.width, image.height).data;
+					let stars = 0, brightest = 0;
+					for (let index = 0; index < pixels.length; index += 4) {
+						if (pixels[index] !== 16 || pixels[index + 1] !== 18 || pixels[index + 2] !== 29) stars++;
+						brightest = Math.max(brightest, pixels[index], pixels[index + 1], pixels[index + 2]);
+					}
+					target.skyFaces.push({ face, width: image.width, height: image.height, stars, brightest });
+				}
+				return Reflect.apply(upload, this, args);
+			};
+			const dispose = WebGL2RenderingContext.prototype.deleteTexture;
+			WebGL2RenderingContext.prototype.deleteTexture = function (texture) {
+				if (texture && texture === sky) target.skyDisposed = true;
+				return dispose.call(this, texture);
+			};
+		});
+		await page.setViewportSize({ width, height: 844 });
+		await page.goto(route);
+		await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+		await expect.poll(() => page.evaluate(() => (window as SkyWindow).skyFaces.length)).toBe(6);
+		const faces = await page.evaluate(() => (window as SkyWindow).skyFaces);
+		expect(faces.map(({ face }) => face).sort()).toEqual([34069, 34070, 34071, 34072, 34073, 34074]);
+		for (const face of faces) {
+			expect(face.width).toBe(1024);
+			expect(face.height).toBe(1024);
+			expect(face.stars).toBeGreaterThan(500);
+			expect(face.stars).toBeLessThan(1024 * 1024 * 0.01);
+			expect(face.brightest).toBeGreaterThan(100);
+			expect(face.brightest).toBeLessThanOrEqual(168);
+		}
+		const input = page.getByLabel('Date & time (UTC)');
+		await input.fill(date.toISOString().slice(0, 19));
+		await input.press('Tab');
+		await page.addStyleTag({ content: '.lofi-grain, .lofi-vignette { visibility: hidden !important; }' });
+		for (const name of ['Orbit paths', 'Rotation axis', 'Equator', 'Ecliptic axes']) await page.getByRole('checkbox', { name, exact: true }).uncheck();
+		const canvas = page.getByRole('img');
+		const crop = { left: 12, top: 110, width: 120, height: 90 };
+		for (const view of ['System view', 'Earth & Moon']) {
+			await page.getByRole('button', { name: view, exact: true }).click();
+			await page.mouse.move(0, 0);
+			const before = await sharp(await canvas.screenshot({ path: `test-results/solar-skybox-${width}-${view === 'System view' ? 'system' : 'earth'}-before.png`, scale: 'css' })).extract(crop).raw().toBuffer();
+			await canvas.focus();
+			for (let step = 0; step < 4; step++) await page.keyboard.press('+');
+			const zoomed = await sharp(await canvas.screenshot({ path: `test-results/solar-skybox-${width}-${view === 'System view' ? 'system' : 'earth'}-zoomed.png`, scale: 'css' })).extract(crop).raw().toBuffer();
+			expect(zoomed.equals(before)).toBe(true);
+			for (let step = 0; step < 8; step++) await page.keyboard.press('ArrowRight');
+			const rotated = await sharp(await canvas.screenshot({ scale: 'css' })).extract(crop).raw().toBuffer();
+			expect(rotated.equals(before)).toBe(false);
+			await page.getByRole('button', { name: 'Reset view', exact: true }).click();
+			await page.mouse.move(0, 0);
+			await page.locator('.viewport').screenshot({ path: `test-results/solar-skybox-${width}-${view === 'System view' ? 'system' : 'earth'}.png` });
+		}
+		expect(await page.evaluate(() => (window as SkyWindow).skyFaces.length)).toBe(6);
+		await page.locator('solar-observatory').evaluate((element) => element.remove());
+		expect(await page.evaluate(() => (window as SkyWindow).skyDisposed)).toBe(true);
+	});
+}
 
 test.describe('adaptive render loop', () => {
 	test.beforeEach(async ({ page }) => {
@@ -211,7 +363,6 @@ test('the Projects list opens a live, rendered observatory', async ({ page }) =>
 	await page.addStyleTag({ content: '.lofi-grain, .lofi-vignette { visibility: hidden !important; }' });
 	await expect(page.getByRole('checkbox', { name: 'Body labels', exact: true })).not.toBeChecked();
 	const before = await canvas.screenshot();
-	expect((await colorPixels(before, colors.sun)).count).toBe(0);
 	await canvas.focus();
 	await page.keyboard.press('ArrowRight');
 	expect((await canvas.screenshot()).equals(before)).toBe(false);
@@ -306,21 +457,23 @@ for (const width of [1280, 390]) {
 		const system = page.getByRole('button', { name: 'System view', exact: true });
 		const earth = page.getByRole('button', { name: 'Earth & Moon', exact: true });
 		const canvas = page.getByRole('img');
+		await page.addStyleTag({ content: '.lofi-grain, .lofi-vignette { visibility: hidden !important; }' });
 		await expect(labels).not.toBeChecked();
-		const withoutLabels = await canvas.screenshot({ scale: 'css' });
-		expect((await colorPixels(withoutLabels, colors.sun)).count).toBe(0);
 		await earth.click();
 		await expect(labels).not.toBeChecked();
-		expect((await colorPixels(await canvas.screenshot({ scale: 'css' }), colors.moon)).count).toBe(0);
+		await page.mouse.move(0, 0);
+		const earthWithoutLabels = await canvas.screenshot({ scale: 'css' });
 		await labels.check();
 		await expect(labels).toBeChecked();
-		expect((await colorPixels(await canvas.screenshot({ scale: 'css' }), colors.moon)).count).toBeGreaterThan(10);
+		expect((await colorPixels(await canvas.screenshot({ scale: 'css' }), colors.moon, earthWithoutLabels)).count).toBeGreaterThan(10);
 		await system.click();
 		await expect(labels).not.toBeChecked();
+		await page.mouse.move(0, 0);
+		const withoutLabels = await canvas.screenshot({ scale: 'css' });
 		await labels.check();
-		expect((await colorPixels(await canvas.screenshot({ scale: 'css' }), colors.sun)).count).toBeGreaterThan(20);
+		expect((await colorPixels(await canvas.screenshot({ scale: 'css' }), colors.sun, withoutLabels)).count).toBeGreaterThan(20);
 		await labels.uncheck();
-		expect((await colorPixels(await canvas.screenshot({ scale: 'css' }), colors.sun)).count).toBe(0);
+		expect((await canvas.screenshot({ scale: 'css' })).equals(withoutLabels)).toBe(true);
 		await labels.check();
 		await page.getByRole('button', { name: 'Reset view', exact: true }).click();
 		await page.getByRole('button', { name: '+1 day', exact: true }).click();
@@ -408,23 +561,34 @@ for (const view of ['system', 'earth'] as const) {
 		await input.fill(date.toISOString().slice(0, 19));
 		await input.press('Tab');
 		if (view === 'earth') await page.getByRole('button', { name: 'Earth & Moon', exact: true }).click();
-		await page.getByRole('checkbox', { name: 'Body labels', exact: true }).check();
+		const labels = page.getByRole('checkbox', { name: 'Body labels', exact: true });
+		await labels.check();
 		const canvas = page.getByRole('img');
+		await page.addStyleTag({ content: '.lofi-grain, .lofi-vignette { visibility: hidden !important; }' });
 		const color = colors[view === 'system' ? 'sun' : 'earth'];
-		const baseline = await colorPixels(await canvas.screenshot({ scale: 'css' }), color);
+		const labelPixels = async () => {
+			await page.mouse.move(0, 0);
+			const image = await canvas.screenshot({ scale: 'css' });
+			await labels.uncheck();
+			const background = await canvas.screenshot({ scale: 'css' });
+			await labels.check();
+			await canvas.focus();
+			return colorPixels(image, color, background);
+		};
+		const baseline = await labelPixels();
 		expect(baseline.count).toBeGreaterThan(20);
 		expect(baseline.height).toBeGreaterThanOrEqual(10);
 		expect(baseline.height).toBeLessThanOrEqual(25);
 		await canvas.focus();
 		for (const [key, steps] of [['+', 4], ['-', 8]] as const) {
 			for (let index = 0; index < steps; index++) await page.keyboard.press(key);
-			const zoomed = await colorPixels(await canvas.screenshot({ scale: 'css' }), color);
+			const zoomed = await labelPixels();
 			expect(zoomed.count).toBeGreaterThan(20);
 			expect(Math.abs(zoomed.width - baseline.width)).toBeLessThanOrEqual(3);
 			expect(Math.abs(zoomed.height - baseline.height)).toBeLessThanOrEqual(3);
 		}
 		await page.getByRole('button', { name: 'Reset view', exact: true }).click();
-		const reset = await colorPixels(await canvas.screenshot({ scale: 'css' }), color);
+		const reset = await labelPixels();
 		expect(reset.count).toBeGreaterThan(20);
 		for (const dimension of ['x', 'y', 'width', 'height'] as const) {
 			expect(Math.abs(reset[dimension] - baseline[dimension])).toBeLessThanOrEqual(1);

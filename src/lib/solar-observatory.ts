@@ -10,53 +10,6 @@ const phases = {
 	zh: ['新月', '娥眉月', '上弦月', '盈凸月', '满月', '亏凸月', '下弦月', '残月'],
 };
 
-function surfaceTexture(body: 'sun' | 'earth' | 'moon') {
-	const canvas = document.createElement('canvas');
-	canvas.width = 1024;
-	canvas.height = 512;
-	const context = canvas.getContext('2d')!;
-	context.fillStyle = { sun: '#ffc46a', earth: '#397eae', moon: '#c6c0b7' }[body];
-	context.fillRect(0, 0, 1024, 512);
-	if (body === 'earth') {
-		const continents = [
-			[[-168, 65], [-140, 72], [-110, 70], [-80, 55], [-55, 50], [-80, 25], [-97, 15], [-110, 25], [-125, 45]],
-			[[-80, 10], [-65, 10], [-40, -5], [-35, -15], [-55, -35], [-70, -55], [-75, -25]],
-			[[-17, 35], [10, 37], [40, 15], [50, 10], [35, -25], [20, -35], [10, -30], [-5, 5]],
-			[[-10, 36], [-10, 58], [20, 72], [50, 65], [80, 75], [140, 70], [178, 60], [145, 45], [130, 30], [110, 0], [95, 10], [80, 8], [65, 25], [40, 30], [30, 40]],
-			[[112, -12], [135, -10], [153, -25], [145, -39], [115, -34]],
-			[[-55, 60], [-25, 72], [-40, 83], [-60, 80]],
-		];
-		context.fillStyle = '#91ae7d';
-		for (const continent of continents) {
-			context.beginPath();
-			continent.forEach(([longitude, latitude], index) => {
-				const x = (longitude + 180) / 360 * 1024;
-				const y = (90 - latitude) / 180 * 512;
-				if (index === 0) context.moveTo(x, y);
-				else context.lineTo(x, y);
-			});
-			context.closePath();
-			context.fill();
-		}
-		context.fillStyle = '#e0ebdf';
-		context.fillRect(0, 480, 1024, 32);
-		context.fillRect(0, 0, 1024, 16);
-	} else {
-		for (let index = 0; index < 220; index++) {
-			const x = ((index * 137.508) % 1024);
-			const y = ((index * 79.31) % 512);
-			const radius = body === 'moon' ? 3 + index % 18 : 2 + index % 9;
-			context.fillStyle = body === 'moon' ? '#8d898144' : '#e98c3044';
-			context.beginPath();
-			context.ellipse(x, y, radius, radius * 0.7, 0, 0, Math.PI * 2);
-			context.fill();
-		}
-	}
-	const texture = new THREE.CanvasTexture(canvas);
-	texture.colorSpace = THREE.SRGBColorSpace;
-	return texture;
-}
-
 function labelTexture(text: string, color: string, dashed = false) {
 	const canvas = document.createElement('canvas');
 	const context = canvas.getContext('2d')!;
@@ -86,11 +39,63 @@ function labelTexture(text: string, color: string, dashed = false) {
 	return texture;
 }
 
+function starfieldTexture() {
+	const size = 1024;
+	const images = Array.from({ length: 6 }, () => {
+		const canvas = document.createElement('canvas');
+		canvas.width = canvas.height = size;
+		const context = canvas.getContext('2d')!;
+		context.fillStyle = '#10121d';
+		context.fillRect(0, 0, size, size);
+		return { canvas, context };
+	});
+	let seed = 23;
+	const random = () => {
+		seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+		return seed / 4294967296;
+	};
+	for (let index = 0; index < 3200; index++) {
+		const y = 2 * random() - 1;
+		const theta = random() * Math.PI * 2;
+		const radius = Math.sqrt(1 - y * y);
+		const x = radius * Math.cos(theta);
+		const z = radius * Math.sin(theta);
+		const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+		let face: number, u: number, v: number;
+		if (ax >= ay && ax >= az) {
+			face = x > 0 ? 0 : 1;
+			u = (x > 0 ? -z : z) / ax;
+			v = -y / ax;
+		} else if (ay >= az) {
+			face = y > 0 ? 2 : 3;
+			u = x / ay;
+			v = (y > 0 ? z : -z) / ay;
+		} else {
+			face = z > 0 ? 4 : 5;
+			u = (z > 0 ? x : -x) / az;
+			v = -y / az;
+		}
+		const brightness = 70 + Math.floor(random() * 85);
+		const starRadius = random() < 0.06 ? 1.3 : 0.35 + random() * 0.45;
+		const { context } = images[face];
+		context.fillStyle = `rgb(${brightness} ${brightness + 6} ${brightness + 14})`;
+		context.beginPath();
+		context.arc((u + 1) / 2 * size, (v + 1) / 2 * size, starRadius, 0, Math.PI * 2);
+		context.fill();
+	}
+	const texture = new THREE.CubeTexture(images.map(({ canvas }) => canvas));
+	texture.colorSpace = THREE.SRGBColorSpace;
+	texture.needsUpdate = true;
+	return texture;
+}
+
 function makeScene(host: HTMLElement, requestRender: () => void) {
 	const canvas = host.querySelector<HTMLCanvasElement>('canvas')!;
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 	renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 	const scene = new THREE.Scene();
+	const background = starfieldTexture();
+	scene.background = background;
 	const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 1500);
 	const controls = new OrbitControls(camera, canvas);
 	controls.enablePan = false;
@@ -98,8 +103,20 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 	controls.maxDistance = 180;
 	controls.addEventListener('change', requestRender);
 
-	const sun = new THREE.Mesh(new THREE.SphereGeometry(2.7, 48, 32), new THREE.MeshBasicMaterial({ map: surfaceTexture('sun') }));
-	const earth = new THREE.Mesh(new THREE.SphereGeometry(0.9, 48, 32), new THREE.MeshStandardMaterial({ map: surfaceTexture('earth'), roughness: 0.9 }));
+	let disposed = false;
+	const textureLoader = new THREE.TextureLoader();
+	const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+	const surfaceTexture = (body: 'sun' | 'earth' | 'moon') => {
+		const texture = textureLoader.load(`/images/orbital-observatory/${body}.webp`, (loaded) => {
+			if (disposed) loaded.dispose();
+			else requestRender();
+		});
+		texture.colorSpace = THREE.SRGBColorSpace;
+		texture.anisotropy = anisotropy;
+		return texture;
+	};
+	const sun = new THREE.Mesh(new THREE.SphereGeometry(2.7, 96, 64), new THREE.MeshBasicMaterial({ map: surfaceTexture('sun') }));
+	const earth = new THREE.Mesh(new THREE.SphereGeometry(0.9, 96, 64), new THREE.MeshStandardMaterial({ map: surfaceTexture('earth'), roughness: 0.9 }));
 	const earthAxis = new THREE.Group();
 	earthAxis.rotation.x = -23.44 * Math.PI / 180;
 	earthAxis.add(earth);
@@ -112,20 +129,9 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 	const equator = new THREE.Mesh(new THREE.TorusGeometry(0.93, 0.018, 8, 96), new THREE.MeshBasicMaterial({ color: '#79d9df' }));
 	equator.rotation.x = Math.PI / 2;
 	earthAxis.add(rotationAxis, equator);
-	const moon = new THREE.Mesh(new THREE.SphereGeometry(0.28, 32, 24), new THREE.MeshStandardMaterial({ map: surfaceTexture('moon'), roughness: 1 }));
+	const moon = new THREE.Mesh(new THREE.SphereGeometry(0.28, 64, 48), new THREE.MeshStandardMaterial({ map: surfaceTexture('moon'), roughness: 1 }));
 	const sunlight = new THREE.DirectionalLight('#fff3d8', 3);
 	scene.add(sun, earthAxis, moon, sunlight, new THREE.AmbientLight('#a5b1d5', 0.35));
-
-	const starPoints: number[] = [];
-	for (let index = 0; index < 850; index++) {
-		const theta = index * 2.399963;
-		const y = 1 - 2 * (index + 0.5) / 850;
-		const radius = Math.sqrt(1 - y * y);
-		starPoints.push(300 * radius * Math.cos(theta), 300 * y, 300 * radius * Math.sin(theta));
-	}
-	const starGeometry = new THREE.BufferGeometry();
-	starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPoints, 3));
-	scene.add(new THREE.Points(starGeometry, new THREE.PointsMaterial({ color: '#d1c2db', size: 0.55, transparent: true, opacity: 0.75 })));
 
 	const earthOrbit = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#b68b58', transparent: true, opacity: 0.65 }));
 	const moonOrbit = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#708fac', transparent: true, opacity: 0.7 }));
@@ -267,10 +273,13 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 			controls.update();
 		},
 		dispose() {
+			disposed = true;
 			observer.disconnect();
 			controls.dispose();
+			background.dispose();
+			scene.background = null;
 			scene.traverse((object) => {
-				if (object instanceof THREE.Mesh || object instanceof THREE.Sprite || object instanceof THREE.Line || object instanceof THREE.Points) {
+				if (object instanceof THREE.Mesh || object instanceof THREE.Sprite || object instanceof THREE.Line) {
 					object.geometry.dispose();
 					const materials = Array.isArray(object.material) ? object.material : [object.material];
 					for (const material of materials) {

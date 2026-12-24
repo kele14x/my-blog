@@ -25,7 +25,7 @@ const text = {
 	guides: ['Pink: rotation axis, with the arrow pointing north. Cyan: equator. The axis uses a fixed 23.4° tilt, without precession or nutation. Switch to Earth & Moon for a closer look.', '粉色：自转轴，箭头指向北极；青色：赤道线。自转轴采用约 23.4° 的固定倾角，未模拟岁差和章动。切换到地月视图可看得更清楚。'],
 	distance: ['Earth → Sun', '地球 → 太阳'], lunarDistance: ['Earth → Moon', '地球 → 月球'],
 	phase: ['Moon phase', '月相'], lit: ['of the Moon’s face illuminated', '的月面被照亮'],
-	detail: ['Real positions. A readable scale. Positions are calculated locally with Astronomy Engine in the J2000 ecliptic frame. Body sizes and orbital distances use separate, exaggerated scales; surfaces are stylized.', '真实位置，可读比例。位置由 Astronomy Engine 在本地计算，使用 J2000 黄道坐标系。天体大小与轨道距离采用不同的夸张比例，表面为示意图。'],
+	detail: ['Real positions. A readable scale. Positions are calculated locally with Astronomy Engine in the J2000 ecliptic frame. Body sizes and orbital distances use separate, exaggerated scales; surface maps are static.', '真实位置，可读比例。位置由 Astronomy Engine 在本地计算，使用 J2000 黄道坐标系。天体大小与轨道距离采用不同的夸张比例，表面使用静态贴图。'],
 	range: ['Choose a UTC date between 1900 and 2100.', '请选择 1900 至 2100 年之间的 UTC 日期。'],
 	loading: ['Preparing your view of space…', '正在准备太空视图……'],
 	unavailable: ['3D rendering is unavailable in this browser. Try a browser with WebGL enabled; the live astronomical data below is still available.', '此浏览器无法显示 3D 视图。请使用启用 WebGL 的浏览器；下方的实时天文数据仍可查看。'],
@@ -131,6 +131,11 @@ const text = {
 					<div class="readout"><p>{text.lunarDistance.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p><strong data-moon-distance>—</strong><span class="unit">km</span></div>
 					<div class="readout"><p>{text.phase.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p><strong class="phase-name" data-phase>—</strong><small><span data-illumination>—</span> {text.lit.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</small></div>
 				</div>
+				<p class="texture-credit">
+					<span data-ui-lang="en" lang="en">Sun, Earth and Moon surface maps: </span><span data-ui-lang="zh" lang="zh-Hans">太阳、地球与月球表面贴图：</span>
+					<a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+					<span data-ui-lang="en" lang="en"> · Converted to WebP</span><span data-ui-lang="zh" lang="zh-Hans"> · 已转为 WebP</span>
+				</p>
 			</solar-observatory>
 			<noscript><p>Enable JavaScript to see the interactive view and current astronomical positions.</p></noscript>
 		</main>
@@ -205,6 +210,7 @@ const text = {
 	.unit { font: 0.8rem monospace; margin-left: 0.5rem; color: rgb(var(--gray)); }
 	.readout small { display: block; margin-top: 0.35rem; font-size: 0.75rem; color: rgb(var(--gray)); }
 	.scale-note { font-size: 0.85rem; color: rgb(var(--gray)); margin: 0 0 1.25rem; }
+	.texture-credit { font-size: 0.75rem; color: rgb(var(--gray)); margin: 1.25rem 0 0; }
 	[hidden] { display: none !important; }
 	@media (max-width: 600px) {
 		main { padding: 1.5rem 0; }

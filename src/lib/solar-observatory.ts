@@ -143,13 +143,13 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 		return sprite;
 	};
 	const coordinateDirections = [
-		{ axis: 'x', direction: new THREE.Vector3(1, 0, 0), color: '#ff927e' },
-		{ axis: 'y', direction: new THREE.Vector3(0, 0, -1), color: '#9bdd9c' },
-		{ axis: 'z', direction: new THREE.Vector3(0, 1, 0), color: '#aeb9ff' },
+		{ axis: 'x', direction: new THREE.Vector3(1, 0, 0), length: 28, color: '#ff927e' },
+		{ axis: 'y', direction: new THREE.Vector3(0, 0, -1), length: 28, color: '#9bdd9c' },
+		{ axis: 'z', direction: new THREE.Vector3(0, 1, 0), length: coordinateLength, color: '#aeb9ff' },
 	];
-	for (const { direction, color } of coordinateDirections) {
-		eclipticAxes.add(new THREE.ArrowHelper(direction, new THREE.Vector3(), coordinateLength, color, 0.8, 0.4));
-		const negative = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), direction.clone().multiplyScalar(-coordinateLength)]), new THREE.LineDashedMaterial({ color, dashSize: 0.6, gapSize: 0.4, transparent: true, opacity: 0.55 }));
+	for (const { direction, length, color } of coordinateDirections) {
+		eclipticAxes.add(new THREE.ArrowHelper(direction, new THREE.Vector3(), length, color, 0.8, 0.4));
+		const negative = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), direction.clone().multiplyScalar(-length)]), new THREE.LineDashedMaterial({ color, dashSize: 0.6, gapSize: 0.4, transparent: true, opacity: 0.55 }));
 		negative.computeLineDistances();
 		eclipticAxes.add(negative);
 	}
@@ -164,10 +164,10 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 		bodyLabels.add(sprite);
 		return { ...label, sprite };
 	});
-	const axisLabels = coordinateDirections.flatMap(({ axis, direction, color }) => [1, -1].map((sign) => {
+	const axisLabels = coordinateDirections.flatMap(({ axis, direction, length, color }) => [1, -1].map((sign) => {
 		const sprite = makeLabel(`${sign === 1 ? '+' : '−'}${axis.toUpperCase()}`, color, sign === -1);
 		coordinateLabels.add(sprite);
-		return { direction: direction.clone().multiplyScalar((coordinateLength + 1.2) * sign), sprite };
+		return { direction: direction.clone().multiplyScalar((length + 1.2) * sign), sprite };
 	}));
 	const sprites = [...labels, ...axisLabels].map(({ sprite }) => sprite);
 	let view = 'system';
@@ -179,7 +179,7 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 		eclipticAxes.position.copy(target);
 		eclipticAxes.scale.setScalar(view === 'earth' ? 3.2 / coordinateLength : 1);
 		controls.target.copy(target);
-		const distance = (view === 'earth' ? 11 : 58) / Math.min(camera.aspect, 1);
+		const distance = (view === 'earth' ? 12 : 62) / Math.min(camera.aspect / 1.5, 1);
 		camera.position.copy(target).add(new THREE.Vector3(0.7, 0.65, 1).normalize().multiplyScalar(distance));
 		controls.update();
 		requestRender();
@@ -295,6 +295,9 @@ class SolarObservatory extends HTMLElement {
 		const error = this.querySelector<HTMLElement>('#time-error')!;
 		const pauseButton = this.querySelector<HTMLButtonElement>('[data-pause]')!;
 		const status = this.querySelector<HTMLElement>('.status')!;
+		const labelsInput = this.querySelector<HTMLInputElement>('[data-labels]')!;
+		const labelVisibility = { system: labelsInput.checked, earth: false };
+		let view: 'system' | 'earth' = 'system';
 		let time = Date.now();
 		let anchor = performance.now();
 		let anchorTime = time;
@@ -311,6 +314,7 @@ class SolarObservatory extends HTMLElement {
 		};
 		try {
 			scene = makeScene(this.querySelector<HTMLElement>('.canvas-host')!, requestRender);
+			scene.labels(labelsInput.checked);
 			this.dataset.rendering = 'ready';
 		} catch (failure) {
 			console.warn('Orbital observatory: WebGL unavailable.', failure);
@@ -336,6 +340,7 @@ class SolarObservatory extends HTMLElement {
 			this.querySelector('canvas')!.setAttribute('aria-label', lang === 'zh' ? '可交互的太阳、地球与月球 3D 视图' : 'Interactive 3D Sun, Earth and Moon');
 			this.querySelector('.viewport')!.setAttribute('aria-label', lang === 'zh' ? '轨道天文台' : 'Orbital observatory');
 			this.querySelector('.time-panel')!.setAttribute('aria-label', lang === 'zh' ? '时间控制' : 'Time controls');
+			this.querySelector('.legend-panel')!.setAttribute('aria-label', lang === 'zh' ? '图例与说明' : 'Layers & guides');
 			this.querySelector('.view-buttons')!.setAttribute('aria-label', lang === 'zh' ? '相机视角' : 'Camera view');
 			updateReadouts();
 		};
@@ -415,16 +420,22 @@ class SolarObservatory extends HTMLElement {
 			update();
 		}, { signal });
 		this.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.addEventListener('click', () => {
+			view = button.dataset.view as 'system' | 'earth';
+			labelsInput.checked = labelVisibility[view];
+			scene?.labels(labelsInput.checked);
 			this.querySelectorAll('[data-view]').forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
-			this.querySelectorAll<HTMLElement>('[data-coordinate-origin]').forEach((element) => { element.hidden = element.dataset.coordinateOrigin !== button.dataset.view; });
-			scene?.view(button.dataset.view!);
+			this.querySelectorAll<HTMLElement>('[data-coordinate-origin]').forEach((element) => { element.hidden = element.dataset.coordinateOrigin !== view; });
+			scene?.view(view);
 		}, { signal }));
 		this.querySelector('[data-reset]')!.addEventListener('click', () => scene?.reset(), { signal });
 		this.querySelector<HTMLInputElement>('[data-orbits]')!.addEventListener('change', (event) => scene?.orbits((event.target as HTMLInputElement).checked), { signal });
 		this.querySelector<HTMLInputElement>('[data-axis]')!.addEventListener('change', (event) => scene?.axis((event.target as HTMLInputElement).checked), { signal });
 		this.querySelector<HTMLInputElement>('[data-equator]')!.addEventListener('change', (event) => scene?.equator((event.target as HTMLInputElement).checked), { signal });
 		this.querySelector<HTMLInputElement>('[data-coordinates]')!.addEventListener('change', (event) => scene?.coordinates((event.target as HTMLInputElement).checked), { signal });
-		this.querySelector<HTMLInputElement>('[data-labels]')!.addEventListener('change', (event) => scene?.labels((event.target as HTMLInputElement).checked), { signal });
+		labelsInput.addEventListener('change', () => {
+			labelVisibility[view] = labelsInput.checked;
+			scene?.labels(labelsInput.checked);
+		}, { signal });
 		this.querySelector('canvas')!.addEventListener('keydown', (event) => {
 			if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '-', '=', '_'].includes(event.key)) {
 				event.preventDefault();

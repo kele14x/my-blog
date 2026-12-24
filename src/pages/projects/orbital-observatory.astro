@@ -4,11 +4,11 @@ import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
 
 const text = {
-	title: ['Sun, Earth & Moon', '太阳、地球与月球'],
-	intro: ['A little perspective on our place in space. Explore the three bodies, right now.', '从太空看我们的家园。探索此刻的太阳、地球与月球。'],
+	title: ['ORBITAL OBSERVATORY', '轨道天文台'],
 	live: ['Live', '实时'], paused: ['Paused', '已暂停'], simulation: ['Time travel', '时间旅行'],
 	system: ['System view', '全景视图'], earth: ['Earth & Moon', '地月视图'],
 	reset: ['Reset view', '重置视角'], hint: ['Drag to orbit · Scroll or pinch to zoom · Arrow keys to rotate, + / − to zoom', '拖动旋转 · 滚轮或双指缩放 · 方向键旋转，+ / − 缩放'],
+	timeControls: ['Time controls', '时间控制'], legendControls: ['Layers & guides', '图例与说明'],
 	time: ['Date & time (UTC)', '日期与时间（UTC）'], now: ['Back to now', '回到此刻'],
 	back: ['−1 day', '−1 天'], forward: ['+1 day', '+1 天'], pause: ['Pause', '暂停'], resume: ['Resume', '继续'],
 	speed: ['Time speed', '时间速度'], real: ['Real time', '实时'], hour: ['1 hour / second', '每秒 1 小时'], day: ['1 day / second', '每秒 1 天'],
@@ -45,14 +45,7 @@ const text = {
 				<span data-ui-lang="en" lang="en">← All projects</span>
 				<span data-ui-lang="zh" lang="zh-Hans">← 所有项目</span>
 			</a>
-			<div class="page-heading">
-				<div>
-					<p class="eyebrow">ORBITAL OBSERVATORY / 01</p>
-					<h1>{text.title.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</h1>
-				</div>
-				<span class="edition">3D / UTC</span>
-			</div>
-			<p class="intro">{text.intro.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
+			<h1>{text.title.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</h1>
 
 			<solar-observatory>
 				<section class="viewport" aria-label="Orbital observatory">
@@ -77,10 +70,19 @@ const text = {
 					</div>
 				</section>
 
-				<section class="time-panel" aria-label="Time controls">
-					<div class="date-field">
-						<label for="solar-time">{text.time.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
-						<input id="solar-time" type="datetime-local" min="1900-01-01T00:00" max="2100-12-31T23:59:59" step="1" required />
+				<section class="control-panel time-panel" aria-label="Time controls">
+					<h2>{text.timeControls.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</h2>
+					<div class="time-fields">
+						<div class="date-field">
+							<label for="solar-time">{text.time.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+							<input id="solar-time" type="datetime-local" min="1900-01-01T00:00" max="2100-12-31T23:59:59" step="1" required />
+						</div>
+						<div class="speed-field">
+							<label for="solar-speed">{text.speed.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+							<select id="solar-speed">
+								{[1, 3600, 86400].map((speed, index) => <option value={speed} data-en={text[(['real', 'hour', 'day'] as const)[index]][0]} data-zh={text[(['real', 'hour', 'day'] as const)[index]][1]}>{text[(['real', 'hour', 'day'] as const)[index]][0]}</option>)}
+							</select>
+						</div>
 					</div>
 					<div class="time-buttons">
 						<button type="button" data-step="-1">{text.back.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
@@ -92,26 +94,40 @@ const text = {
 						<button type="button" class="now-button" data-now>{text.now.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
 					</div>
 					<p id="time-error" role="alert" hidden>{text.range.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
-					<div class="preferences">
-						<label for="solar-speed">{text.speed.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
-						<select id="solar-speed">
-							{[1, 3600, 86400].map((speed, index) => <option value={speed} data-en={text[(['real', 'hour', 'day'] as const)[index]][0]} data-zh={text[(['real', 'hour', 'day'] as const)[index]][1]}>{text[(['real', 'hour', 'day'] as const)[index]][0]}</option>)}
-						</select>
+				</section>
+
+				<section class="control-panel legend-panel" aria-label="Layers & guides">
+					<h2>{text.legendControls.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</h2>
+					<div class="layer-controls">
 						<label class="check"><input type="checkbox" data-orbits checked />{text.orbits.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
-						<label class="check"><input type="checkbox" data-labels checked />{text.labels.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
-						<label class="check"><input type="checkbox" data-axis checked /><i class="guide-color axis-color" aria-hidden="true"></i>{text.axis.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
-						<label class="check"><input type="checkbox" data-equator checked /><i class="guide-color equator-color" aria-hidden="true"></i>{text.equator.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
-						<label class="check"><input type="checkbox" data-coordinates checked />{text.coordinates.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+						<label class="check"><input type="checkbox" data-labels />{text.labels.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
 					</div>
-					<p id="earth-guides-note">{text.guides.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
-					<div id="ecliptic-note">
-						<strong>{text.coordinateTitle.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</strong>
-						<ul>
-							{(['x', 'y', 'z'] as const).map((axis) => <li class={`coordinate-${axis}`}>{text[`${axis}Direction`].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</li>)}
-						</ul>
-						<p>{text.coordinateNote.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
-						<p>{(['system', 'earth'] as const).map((view) => <span data-coordinate-origin={view} hidden={view !== 'system'}>{text[`${view}Origin`].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>)}</p>
+					<div class="guide-groups">
+						<div class="guide-group">
+							<div class="guide-controls">
+								<label class="check"><input type="checkbox" data-axis checked /><i class="guide-color axis-color" aria-hidden="true"></i>{text.axis.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+								<label class="check"><input type="checkbox" data-equator checked /><i class="guide-color equator-color" aria-hidden="true"></i>{text.equator.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+							</div>
+							<p id="earth-guides-note">{text.guides.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
+						</div>
+						<div class="guide-group">
+							<div class="guide-controls">
+								<label class="check"><input type="checkbox" data-coordinates checked />{text.coordinates.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+							</div>
+							<div id="ecliptic-note">
+								<strong>{text.coordinateTitle.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</strong>
+								<ul>
+									{(['x', 'y', 'z'] as const).map((axis) => <li class={`coordinate-${axis}`}>{text[`${axis}Direction`].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</li>)}
+								</ul>
+								<p>{text.coordinateNote.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
+								<p>{(['system', 'earth'] as const).map((view) => <span data-coordinate-origin={view} hidden={view !== 'system'}>{text[`${view}Origin`].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>)}</p>
+							</div>
+						</div>
 					</div>
+					<aside class="scale-note">
+						<h3>{text.note.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</h3>
+						<p>{text.detail.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
+					</aside>
 				</section>
 
 				<div class="readouts">
@@ -121,10 +137,6 @@ const text = {
 				</div>
 			</solar-observatory>
 			<noscript><p>Enable JavaScript to see the interactive view and current astronomical positions.</p></noscript>
-			<aside class="scale-note">
-				<h2>{text.note.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</h2>
-				<p>{text.detail.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
-			</aside>
 		</main>
 		<Footer />
 	</body>
@@ -137,12 +149,7 @@ const text = {
 <style>
 	main { width: 1080px; box-sizing: border-box; padding-block: 2.5rem; }
 	.back-link { font-size: 0.875rem; text-decoration: none; }
-	.page-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.5rem; }
-	.eyebrow, .edition { font-family: monospace; letter-spacing: 0.12em; font-size: 0.75rem; color: var(--accent); }
-	.eyebrow { margin: 0 0 0.6rem; }
-	.edition { white-space: nowrap; border: 2px solid var(--line); padding: 0.4rem 0.65rem; background: var(--surface); }
-	h1 { margin: 0; }
-	.intro { color: rgb(var(--gray)); margin: 0.8rem 0 1.75rem; }
+	h1 { margin: 1.5rem 0 1.75rem; }
 	solar-observatory { display: block; }
 	.viewport { background: #171522; color: #f3e3d3; border: 2px solid var(--line); border-radius: var(--radius); box-shadow: 4px 4px 0 var(--shadow); overflow: hidden; }
 	.scene-toolbar, .scene-bottom { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.2rem; }
@@ -166,15 +173,20 @@ const text = {
 	.scene-bottom { border-top: 1px solid #44384f; }
 	.scene-bottom p { font-size: 0.75rem; color: #d2c4d8; margin: 0; max-width: 70%; }
 	.scene-bottom button { flex-shrink: 0; }
-	.time-panel { margin-top: 1.25rem; padding: 1.2rem; background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius); display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; box-shadow: 4px 4px 0 var(--shadow); }
-	.date-field { display: flex; flex-direction: column; gap: 0.35rem; flex: 1 1 245px; min-width: 0; }
-	.date-field label, .preferences { font-size: 0.8rem; }
-	input[type="datetime-local"] { box-sizing: border-box; width: 100%; min-width: 0; }
-	.time-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+	.control-panel { margin-top: 1.25rem; padding: 1.2rem; background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius); box-shadow: 4px 4px 0 var(--shadow); }
+	.control-panel h2 { font-size: 1.05rem; margin: 0 0 1rem; }
+	.time-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 220px); gap: 1rem; }
+	.date-field, .speed-field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+	.date-field label, .speed-field label { font-size: 0.8rem; }
+	input[type="datetime-local"], .speed-field select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 42px; }
+	.time-buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-top: 1rem; }
 	.now-button { background: var(--accent); color: var(--page-bg); border-color: var(--accent); }
 	.now-button:hover { background: var(--accent-dark); }
-	.preferences { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem 1rem; width: 100%; border-top: 1px solid var(--line); padding-top: 1rem; }
-	.check { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+	.layer-controls, .guide-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem 1rem; font-size: 0.8rem; }
+	.layer-controls { padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+	.guide-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin-top: 1rem; }
+	.guide-controls { margin-bottom: 0.6rem; }
+	.check { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; min-height: 32px; }
 	.guide-color { width: 0.8rem; height: 0.25rem; border: 1px solid var(--line); }
 	.axis-color { background: #f0a4ce; }
 	.equator-color { background: #79d9df; }
@@ -188,7 +200,7 @@ const text = {
 	#ecliptic-note .coordinate-y { border-color: #9bdd9c; }
 	#ecliptic-note .coordinate-z { border-color: #aeb9ff; }
 	input[type="checkbox"] { width: 1rem; height: 1rem; accent-color: var(--accent); }
-	#time-error { width: 100%; margin: 0; color: var(--game-error); font-size: 0.875rem; }
+	#time-error { margin: 1rem 0 0; color: var(--game-error); font-size: 0.875rem; }
 	.readouts { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 1rem; margin-top: 1.5rem; }
 	.readout { border: 2px solid var(--line); border-radius: var(--radius); padding: 1rem 1.2rem; background: var(--paper-3); }
 	.readout p { margin: 0 0 0.5rem; color: rgb(var(--gray)); font-size: 0.8rem; }
@@ -196,20 +208,20 @@ const text = {
 	.readout strong.phase-name { font: 600 1.05rem var(--font-body); display: block; }
 	.unit { font: 0.8rem monospace; margin-left: 0.5rem; color: rgb(var(--gray)); }
 	.readout small { display: block; margin-top: 0.35rem; font-size: 0.75rem; color: rgb(var(--gray)); }
-	.scale-note { margin-top: 2rem; border-left: 3px solid var(--accent); padding-left: 1rem; }
-	.scale-note h2 { font-size: 1rem; }
+	.scale-note { margin-top: 1.25rem; border-left: 3px solid var(--accent); padding-left: 1rem; }
+	.scale-note h3 { font-size: 0.9rem; margin: 0 0 0.5rem; }
 	.scale-note p { font-size: 0.85rem; color: rgb(var(--gray)); margin: 0; }
 	[hidden] { display: none !important; }
 	@media (max-width: 600px) {
 		main { padding: 1.5rem 0; }
 		h1 { font-size: 1.85rem; }
-		.edition { display: none; }
 		.scene-toolbar, .scene-bottom { padding: 0.75rem; gap: 0.5rem; }
 		.view-buttons button { font-size: 0.75rem; padding: 0.35rem 0.45rem; }
 		.scene-bottom p { max-width: 65%; }
-		.time-panel { padding: 0.85rem; }
-		.time-buttons { width: 100%; }
-		.time-buttons button { flex: 1 1 auto; }
+		.control-panel { padding: 0.85rem; }
+		.time-fields, .guide-groups { grid-template-columns: 1fr; }
+		.time-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.guide-group + .guide-group { border-top: 1px solid var(--line); padding-top: 1rem; }
 		.readouts { grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 		.readout { padding: 0.8rem; }
 		.readout strong { font-size: 1.25rem; }

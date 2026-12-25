@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 import { PerspectiveCamera, Spherical, Vector3 } from 'three';
 import { solarState, starDirection } from '../../src/lib/solar-system';
-import { starCubePosition } from '../../src/lib/starfield';
+import { starCubePositions } from '../../src/lib/starfield';
 import starCatalog from '../../src/lib/bright-stars.json' with { type: 'json' };
 
 const route = '/projects/orbital-observatory/';
@@ -51,7 +51,7 @@ type TextureDraw = { text: string; width: number; height: number; font: string }
 type InstrumentedWindow = Window & typeof globalThis & { labelTextureDraws: TextureDraw[] };
 type FrameWindow = Window & typeof globalThis & { observatoryFrames: number[] };
 type SkyWindow = Window & typeof globalThis & {
-	skyFaces: { face: number; width: number; height: number; stars: number; brightest: number; points: { x: number; y: number; radius: number }[] }[];
+	skyFaces: { face: number; width: number; height: number; stars: number; brightest: number; edgeBrightness: number[]; points: { x: number; y: number; radius: number }[] }[];
 	skyDisposed: boolean;
 };
 type SurfaceWindow = Window & typeof globalThis & {
@@ -282,7 +282,13 @@ for (const width of [1280, 390]) {
 						if (pixels[index] !== 16 || pixels[index + 1] !== 18 || pixels[index + 2] !== 29) stars++;
 						brightest = Math.max(brightest, pixels[index], pixels[index + 1], pixels[index + 2]);
 					}
-					target.skyFaces.push({ face, width: image.width, height: image.height, stars, brightest, points: points.get(image)! });
+					const drawn = points.get(image)!;
+					const edgeBrightness = drawn.filter(({ x, y }) => x < 0 || x > 1024 || y < 0 || y > 1024).map(({ x, y }) => {
+						const column = Math.max(0, Math.min(1023, Math.floor(x)));
+						const row = Math.max(0, Math.min(1023, Math.floor(y)));
+						return pixels[(row * 1024 + column) * 4 + 2];
+					});
+					target.skyFaces.push({ face, width: image.width, height: image.height, stars, brightest, edgeBrightness, points: drawn });
 				}
 				return Reflect.apply(upload, this, args);
 			};
@@ -298,14 +304,19 @@ for (const width of [1280, 390]) {
 		await expect.poll(() => page.evaluate(() => (window as SkyWindow).skyFaces.length)).toBe(6);
 		const faces = await page.evaluate(() => (window as SkyWindow).skyFaces);
 		expect(faces.map(({ face }) => face).sort()).toEqual([34069, 34070, 34071, 34072, 34073, 34074]);
-		expect(faces.reduce((sum, face) => sum + face.points.length, 0)).toBe(starCatalog.stars.length);
+		const edgeBrightness = faces.flatMap((face) => face.edgeBrightness);
+		expect(edgeBrightness).toHaveLength(2);
+		for (const brightness of edgeBrightness) expect(brightness).toBeGreaterThan(29);
+		const projected = starCatalog.stars.flatMap(([, ra, dec, magnitude]) => starCubePositions(starDirection(ra, dec), 0.35 + Math.min(1, Math.max(0, (5.5 - magnitude) / 7)) * 0.95, 1024));
+		expect(projected.length).toBe(starCatalog.stars.length + 2);
+		expect(faces.reduce((sum, face) => sum + face.points.length, 0)).toBe(projected.length);
 		for (const face of faces) {
-			const expected = starCatalog.stars.map(([, ra, dec, magnitude]) => ({ ...starCubePosition(starDirection(ra, dec)), magnitude })).filter((star) => star.face === face.face - 34069);
+			const expected = projected.filter((star) => star.face === face.face - 34069);
 			expect(face.points).toHaveLength(expected.length);
 			for (const [index, star] of expected.entries()) {
 				expect(face.points[index].x).toBeCloseTo((star.u + 1) * 512, 8);
 				expect(face.points[index].y).toBeCloseTo((star.v + 1) * 512, 8);
-				expect(face.points[index].radius).toBeCloseTo(0.35 + Math.min(1, Math.max(0, (5.5 - star.magnitude) / 7)) * 0.95, 8);
+				expect(face.points[index].radius).toBeCloseTo(star.radius, 8);
 			}
 		}
 		await expect(page.getByRole('link', { name: 'HYG v4.0 · David Nash', exact: true })).toBeVisible();

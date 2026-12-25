@@ -9,7 +9,7 @@ const text = {
 	system: ['System view', '全景视图'], earth: ['Earth & Moon', '地月视图'],
 	fullscreen: ['Fullscreen', '全屏'], exitFullscreen: ['Exit fullscreen', '退出全屏'],
 	fullscreenError: ['Unable to enter fullscreen. Check your browser permissions.', '无法进入全屏，请检查浏览器权限。'],
-	reset: ['Reset view', '重置视角'], hint: ['Drag to orbit · Scroll or pinch to zoom · Arrow keys to rotate, + / − to zoom', '拖动旋转 · 滚轮或双指缩放 · 方向键旋转，+ / − 缩放'],
+	reset: ['Reset view', '重置视角'], hint: ['Drag to orbit · Scroll or pinch to zoom · Arrow keys to rotate · + / − to zoom · Home to reset · Space to pause/resume', '拖动旋转 · 滚轮或双指缩放 · 方向键旋转 · + / − 缩放 · Home 重置 · 空格暂停/继续'],
 	timeControls: ['Time controls', '时间控制'], legendControls: ['Layers & guides', '图例与说明'],
 	time: ['Date & time (UTC)', '日期与时间（UTC）'], now: ['Back to now', '回到此刻'],
 	back: ['−1 day', '−1 天'], forward: ['+1 day', '+1 天'], pause: ['Pause', '暂停'], resume: ['Resume', '继续'],
@@ -27,6 +27,8 @@ const text = {
 	guides: ['Pink: rotation axis, with the arrow pointing north. Cyan: equator. The axis uses a fixed 23.4° tilt, without precession or nutation. Switch to Earth & Moon for a closer look.', '粉色：自转轴，箭头指向北极；青色：赤道线。自转轴采用约 23.4° 的固定倾角，未模拟岁差和章动。切换到地月视图可看得更清楚。'],
 	distance: ['Earth → Sun', '地球 → 太阳'], lunarDistance: ['Earth → Moon', '地球 → 月球'],
 	phase: ['Moon phase', '月相'], lit: ['of the Moon’s face illuminated', '的月面被照亮'],
+	phaseNote: ['Geocentric phase; the orbiting camera may show a different hemisphere.', '月相以地球为观测点；自由旋转的镜头可能看到不同的月面。'],
+	restoring: ['Restoring the 3D view… Astronomical data remains available below.', '正在恢复 3D 视图……下方天文数据仍可查看。'],
 	detail: ['Real positions. A readable scale. Positions are calculated locally with Astronomy Engine in the J2000 ecliptic frame. Body sizes and orbital distances use separate, exaggerated scales; surface maps are static.', '真实位置，可读比例。位置由 Astronomy Engine 在本地计算，使用 J2000 黄道坐标系。天体大小与轨道距离采用不同的夸张比例，表面使用静态贴图。'],
 	range: ['Choose a UTC date between 1900 and 2100.', '请选择 1900 至 2100 年之间的 UTC 日期。'],
 	loading: ['Preparing your view of space…', '正在准备太空视图……'],
@@ -56,7 +58,13 @@ const text = {
 								<i aria-hidden="true"></i>
 								{(['live', 'paused', 'simulation'] as const).map((key) => <span data-status={key} hidden={key !== 'live'}>{text[key].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>)}
 							</span>
-							<time class="fullscreen-time" data-fullscreen-time aria-label="Simulation time (UTC)" hidden></time>
+							<div class="fullscreen-controls" data-fullscreen-controls hidden>
+								<time class="fullscreen-time" data-fullscreen-time aria-label="Simulation time (UTC)" hidden></time>
+								<button type="button" data-fullscreen-pause aria-label="Pause simulation" aria-pressed="false">
+									<span data-pause-label>{text.pause.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>
+									<span data-resume-label hidden>{text.resume.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>
+								</button>
+							</div>
 						</div>
 						<div class="view-buttons" role="group" aria-label="Camera view">
 							<button type="button" data-view="system" aria-pressed="true">{text.system.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
@@ -64,8 +72,9 @@ const text = {
 						</div>
 					</div>
 					<div class="canvas-host">
-						<canvas tabindex="0" role="img" aria-label="Interactive 3D Sun, Earth and Moon" aria-describedby="scene-hint earth-guides-note ecliptic-note"></canvas>
+						<canvas tabindex="0" role="img" aria-label="Interactive 3D Sun, Earth and Moon" aria-describedby="scene-hint earth-guides-note ecliptic-note" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home Space"></canvas>
 						<p class="scene-message" role="status" data-loading>{text.loading.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
+						<p class="scene-message" role="status" data-restoring hidden>{text.restoring.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
 						<p class="scene-message" role="status" data-unavailable hidden>{text.unavailable.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
 					</div>
 					<div class="scene-bottom">
@@ -141,7 +150,7 @@ const text = {
 				<div class="readouts">
 					<div class="readout"><p>{text.distance.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p><strong data-sun-distance>—</strong><span class="unit">AU</span></div>
 					<div class="readout"><p>{text.lunarDistance.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p><strong data-moon-distance>—</strong><span class="unit">km</span></div>
-					<div class="readout"><p>{text.phase.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p><strong class="phase-name" data-phase>—</strong><small><span data-illumination>—</span> {text.lit.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</small></div>
+					<div class="readout"><p>{text.phase.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p><strong class="phase-name" data-phase>—</strong><small><span data-illumination>—</span> {text.lit.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</small><small>{text.phaseNote.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</small></div>
 				</div>
 				<p class="texture-credit">
 					<span data-ui-lang="en" lang="en">Sun, Earth and Moon surface maps: </span><span data-ui-lang="zh" lang="zh-Hans">太阳、地球与月球表面贴图：</span>
@@ -173,6 +182,8 @@ const text = {
 	.scene-toolbar, .scene-bottom { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.2rem; pointer-events: none; }
 	.scene-toolbar { grid-row: 1; }
 	.scene-status { display: flex; flex-direction: column; gap: 0.4rem; }
+	.fullscreen-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+	.fullscreen-controls button { font-size: 0.75rem; padding: 0.35rem 0.45rem; }
 	.fullscreen-time { font: 0.8rem monospace; white-space: nowrap; text-shadow: 0 1px 4px #171522, 0 0 8px #171522; }
 	:global(:root:has(solar-observatory .viewport:fullscreen)) { scrollbar-gutter: auto; }
 	.viewport:fullscreen { width: 100vw; height: 100vh; box-sizing: border-box; grid-template-rows: auto minmax(0, 1fr) auto; border: 0; border-radius: 0; box-shadow: none; }
@@ -190,6 +201,7 @@ const text = {
 	button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 	.viewport button { color: #f3e3d3; background: #272132; border-color: #7f6a9c; box-shadow: none; pointer-events: auto; }
 	.viewport button:hover, .viewport button[aria-pressed="true"] { color: #171522; background: #f0be80; border-color: #f0be80; }
+	.viewport button:focus-visible { outline-color: #f0be80; }
 	.canvas-host { position: absolute; inset: 0; }
 	canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 	canvas:focus-visible { outline: 2px solid #f0be80; outline-offset: -4px; }

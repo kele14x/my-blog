@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import catalog from '../src/lib/bright-stars.json' with { type: 'json' };
 import { starDirection, type Point3 } from '../src/lib/solar-system.ts';
-import { starCubePosition } from '../src/lib/starfield.ts';
+import { starCubePosition, starCubePositions } from '../src/lib/starfield.ts';
 
 const obliquity = 23.43928 * Math.PI / 180;
 
@@ -42,6 +42,39 @@ test('equatorial directions align with the scene J2000 ecliptic axes', () => {
 		const ra = raHours * Math.PI / 12, dec = decDegrees * Math.PI / 180;
 		const x = Math.cos(dec) * Math.cos(ra), y = Math.cos(dec) * Math.sin(ra), z = Math.sin(dec);
 		close(starDirection(raHours, decDegrees), [x, z * Math.cos(obliquity) - y * Math.sin(obliquity), -y * Math.cos(obliquity) - z * Math.sin(obliquity)]);
+	}
+});
+
+test('star footprints continue across every cube edge and corner', () => {
+	for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+		const corner = starCubePositions([x, y, z], 1, 1024);
+		assert.equal(corner.length, 3);
+		assert.equal(new Set(corner.map(({ face }) => face)).size, 3);
+		for (const { u, v, radius } of corner) {
+			assert.equal(Math.abs(u), 1);
+			assert.equal(Math.abs(v), 1);
+			assert.equal(radius, 1);
+		}
+		for (const direction of [[0, y, z], [x, 0, z], [x, y, 0]] as Point3[]) {
+			assert.equal(starCubePositions(direction, 1, 1024).length, 2);
+		}
+	}
+	assert.equal(starCubePositions([1, 0.999, 0], 1, 1024).length, 2);
+	assert.equal(starCubePositions([1, 0.99, 0], 1, 1024).length, 1);
+	assert.equal(starCubePositions([1, 0, 0], 1, 1024).length, 1);
+	for (const hip of [11060, 61932]) {
+		const [, ra, dec, magnitude] = catalog.stars.find(([id]) => id === hip)!;
+		const radius = 0.35 + (5.5 - magnitude) / 7 * 0.95;
+		const direction = starDirection(ra, dec);
+		const positions = starCubePositions(direction, radius, 1024);
+		assert.equal(positions.length, 2);
+		assert.deepEqual(positions[0], { ...starCubePosition(direction), radius });
+		for (const { face, u, v, radius: projected } of positions) {
+			const cube = [[1, -v, -u], [-1, -v, u], [u, 1, v], [u, -1, -v], [u, -v, 1], [-u, -v, -1]][face];
+			const length = Math.hypot(...cube);
+			close([-cube[0] / length, cube[1] / length, cube[2] / length], direction, 1e-12);
+			assert.ok(Math.hypot(Math.max(Math.abs(u) - 1, 0), Math.max(Math.abs(v) - 1, 0)) < projected / 512);
+		}
 	}
 });
 

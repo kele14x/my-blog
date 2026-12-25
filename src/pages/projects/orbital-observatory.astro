@@ -6,10 +6,10 @@ import Footer from '../../components/Footer.astro';
 const text = {
 	title: ['ORBITAL OBSERVATORY', '轨道天文台'],
 	live: ['Live', '实时'], paused: ['Paused', '已暂停'], simulation: ['Time travel', '时间旅行'],
-	system: ['System view', '全景视图'], earth: ['Earth & Moon', '地月视图'],
+	system: ['System view', '全景视图'], earth: ['Earth & Moon', '地月视图'], moon: ['Moon view', '月球视图'],
 	fullscreen: ['Fullscreen', '全屏'], exitFullscreen: ['Exit fullscreen', '退出全屏'],
 	fullscreenError: ['Unable to enter fullscreen. Check your browser permissions.', '无法进入全屏，请检查浏览器权限。'],
-	reset: ['Reset view', '重置视角'], hint: ['Drag to orbit · Scroll or pinch to zoom · Arrow keys to rotate · + / − to zoom · Home to reset · Space to pause/resume', '拖动旋转 · 滚轮或双指缩放 · 方向键旋转 · + / − 缩放 · Home 重置 · 空格暂停/继续'],
+	reset: ['Reset view', '重置视角'], hint: ['Click or tap a body to focus · Drag to orbit · Scroll or pinch to zoom · Arrow keys to rotate · + / − to zoom · Home to reset · Space to pause/resume', '点击天体切换视角 · 拖动旋转 · 滚轮或双指缩放 · 方向键旋转 · + / − 缩放 · Home 重置 · 空格暂停/继续'],
 	timeControls: ['Time controls', '时间控制'], legendControls: ['Layers & guides', '图例与说明'],
 	time: ['Date & time (UTC)', '日期与时间（UTC）'], now: ['Back to now', '回到此刻'],
 	back: ['−1 day', '−1 天'], forward: ['+1 day', '+1 天'], pause: ['Pause', '暂停'], resume: ['Resume', '继续'],
@@ -24,6 +24,7 @@ const text = {
 	coordinateNote: ['Arrowheads mark positive directions; dashed lines mark negative directions. These are ecliptic axes, not Earth’s rotation axis.', '箭头表示正方向，虚线表示负方向；这是黄道坐标轴，不是地球自转轴。'],
 	systemOrigin: ['Origin: Sun.', '原点：太阳。'],
 	earthOrigin: ['Origin: Earth, translated from the Sun with the same axis directions.', '原点：地球，从太阳处平移，坐标轴方向不变。'],
+	moonOrigin: ['Origin: Moon, translated from the Sun with the same axis directions.', '原点：月球，从太阳处平移，坐标轴方向不变。'],
 	guides: ['Pink: rotation axis, with the arrow pointing north. Cyan: equator. The axis uses a fixed 23.4° tilt, without precession or nutation. Switch to Earth & Moon for a closer look.', '粉色：自转轴，箭头指向北极；青色：赤道线。自转轴采用约 23.4° 的固定倾角，未模拟岁差和章动。切换到地月视图可看得更清楚。'],
 	distance: ['Earth → Sun', '地球 → 太阳'], lunarDistance: ['Earth → Moon', '地球 → 月球'],
 	phase: ['Moon phase', '月相'], lit: ['of the Moon’s face illuminated', '的月面被照亮'],
@@ -67,8 +68,7 @@ const text = {
 							</div>
 						</div>
 						<div class="view-buttons" role="group" aria-label="Camera view">
-							<button type="button" data-view="system" aria-pressed="true">{text.system.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
-							<button type="button" data-view="earth" aria-pressed="false">{text.earth.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
+							{(['system', 'earth', 'moon'] as const).map((view) => <button type="button" data-view={view} aria-pressed={view === 'system' ? 'true' : 'false'}>{text[view].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>)}
 						</div>
 					</div>
 					<div class="canvas-host">
@@ -141,7 +141,7 @@ const text = {
 									{(['x', 'y', 'z'] as const).map((axis) => <li class={`coordinate-${axis}`}>{text[`${axis}Direction`].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</li>)}
 								</ul>
 								<p>{text.coordinateNote.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
-								<p>{(['system', 'earth'] as const).map((view) => <span data-coordinate-origin={view} hidden={view !== 'system'}>{text[`${view}Origin`].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>)}</p>
+								<p>{(['system', 'earth', 'moon'] as const).map((view) => <span data-coordinate-origin={view} hidden={view !== 'system'}>{text[`${view}Origin`].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>)}</p>
 							</div>
 						</div>
 					</div>
@@ -193,7 +193,7 @@ const text = {
 	.status i { width: 7px; height: 7px; background: #a8d8aa; border-radius: 50%; }
 	.status[data-mode="paused"] i { background: #f0be80; }
 	.status[data-mode="simulation"] i { background: #bba8e5; }
-	.view-buttons { display: flex; gap: 0.4rem; }
+	.view-buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 	button, select, input[type="datetime-local"] { font: inherit; font-size: 0.875rem; border: 2px solid var(--line); border-radius: 6px; padding: 0.45rem 0.65rem; background: var(--paper-3); color: rgb(var(--black)); }
 	button { cursor: pointer; box-shadow: 2px 2px 0 var(--shadow); min-height: 40px; }
 	button:hover { background: var(--surface); }
@@ -252,6 +252,7 @@ const text = {
 		main { padding: 1.5rem 0; }
 		h1 { font-size: 1.85rem; }
 		.scene-toolbar, .scene-bottom { padding: 0.75rem; gap: 0.5rem; }
+		.scene-toolbar { flex-wrap: wrap; }
 		.view-buttons button, .scene-actions button { font-size: 0.75rem; padding: 0.35rem 0.45rem; }
 		.scene-bottom { flex-wrap: wrap; }
 		.scene-bottom p { max-width: none; flex-basis: 100%; }

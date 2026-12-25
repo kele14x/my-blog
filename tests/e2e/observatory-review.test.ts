@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { Matrix4, Object3D, PerspectiveCamera, Vector3 } from 'three';
+import { solarState } from '../../src/lib/solar-system';
 
 const route = '/projects/orbital-observatory/';
 const date = '2024-04-08T18:21:00';
@@ -48,7 +50,7 @@ async function open(page: Page, view = 'system') {
 	for (const layer of layers) await page.locator(`[data-${layer}]`).uncheck();
 	await page.locator('[data-view="earth"]').click();
 	await texturesReady(page);
-	if (view === 'system') await page.locator('[data-view="system"]').click();
+	if (view !== 'earth') await page.locator(`[data-view="${view}"]`).click();
 }
 
 async function pixels(page: Page) {
@@ -68,9 +70,193 @@ async function language(page: Page, lang: 'en' | 'zh') {
 	await expect(page.locator('html')).toHaveAttribute('data-site-lang', lang);
 }
 
+async function bodyPoint(page: Page, view: 'system' | 'earth' | 'moon', body: 'sun' | 'earth' | 'moon', zoom = 1) {
+	const bounds = (await page.locator('solar-observatory canvas').boundingBox())!;
+	const state = solarState(new Date(isoDate));
+	const target = new Vector3(...(view === 'moon' ? state.moon : view === 'earth' ? state.earth : [0, 0, 0]));
+	const camera = new PerspectiveCamera(42, bounds.width / bounds.height, 0.1, 1500);
+	const distance = (view === 'moon' ? 2.4 : view === 'earth' ? 12 : 62) / Math.min(camera.aspect / 1.5, 1) * zoom;
+	camera.position.copy(target).add(new Vector3(0.7, 0.65, 1).normalize().multiplyScalar(distance));
+	camera.lookAt(target);
+	camera.updateMatrixWorld();
+	const point = new Vector3(...(body === 'sun' ? [0, 0, 0] : state[body])).project(camera);
+	return { x: (point.x + 1) / 2 * bounds.width, y: (1 - point.y) / 2 * bounds.height };
+}
+
 async function fullscreen(page: Page, active: boolean) {
 	await page.locator('[data-fullscreen]').click();
 	await expect.poll(() => page.locator('.viewport').evaluate((node) => document.fullscreenElement === node)).toBe(active);
+}
+
+for (const width of [1280, 390]) {
+	test(`clicking visible Sun, Earth and Moon selects their views at ${width}px`, async ({ page }) => {
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		await open(page);
+		await page.setViewportSize({ width, height: 900 });
+		await page.locator('[data-view="system"]').click();
+		const canvas = page.locator('solar-observatory canvas');
+		const baseline = await pixels(page);
+		await canvas.press('+');
+		expect((await pixels(page)).equals(baseline)).toBe(false);
+		await canvas.click({ position: await bodyPoint(page, 'system', 'sun', 0.9) });
+		await expect.poll(async () => (await pixels(page)).equals(baseline)).toBe(true);
+		await canvas.hover({ position: await bodyPoint(page, 'system', 'earth') });
+		await expect(canvas).toHaveCSS('cursor', 'pointer');
+		await canvas.click({ position: await bodyPoint(page, 'system', 'earth') });
+		await expect(page.locator('[data-view="earth"]')).toHaveAttribute('aria-pressed', 'true');
+		await canvas.click({ position: await bodyPoint(page, 'earth', 'moon') });
+		await expect(page.getByRole('button', { name: 'Moon view', exact: true })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.locator('[data-coordinate-origin="moon"]')).toBeVisible();
+		await expect(page.locator('[data-coordinate-origin="moon"]')).toContainText('Origin: Moon');
+		await expect(page.locator('[data-labels]')).not.toBeChecked();
+		await expect(page.locator('[data-fullscreen-time]')).toHaveAttribute('datetime', isoDate);
+		await expect(page.locator('[data-view][aria-pressed="true"]')).toHaveCount(1);
+		const bounds = (await canvas.boundingBox())!;
+		await canvas.click({ position: { x: bounds.width - 12, y: bounds.height - 150 } });
+		await expect(page.locator('[data-view="moon"]')).toHaveAttribute('aria-pressed', 'true');
+		await page.locator('.viewport').screenshot({ path: `test-results/moon-view-${width}.png` });
+		expect(errors).toEqual([]);
+	});
+}
+
+test('dragging from a body and right-clicking do not select a view', async ({ page }) => {
+	await open(page);
+	const canvas = page.locator('solar-observatory canvas');
+	await canvas.scrollIntoViewIfNeeded();
+	const point = await bodyPoint(page, 'system', 'earth');
+	let bounds = (await canvas.boundingBox())!;
+	await page.mouse.move(bounds.x + point.x, bounds.y + point.y);
+	await page.mouse.down();
+	await page.mouse.move(bounds.x + point.x + 30, bounds.y + point.y + 5, { steps: 6 });
+	await page.mouse.move(bounds.x + point.x, bounds.y + point.y, { steps: 6 });
+	await page.mouse.up();
+	await expect(page.locator('[data-view="system"]')).toHaveAttribute('aria-pressed', 'true');
+	await page.locator('[data-reset]').click();
+	await canvas.click({ position: await bodyPoint(page, 'system', 'earth'), button: 'right' });
+	await expect(page.locator('[data-view="system"]')).toHaveAttribute('aria-pressed', 'true');
+	bounds = (await canvas.boundingBox())!;
+	await canvas.hover({ position: { x: 12, y: 150 } });
+	await expect(canvas).toHaveCSS('cursor', 'auto');
+});
+
+test('touch taps select the Moon while a two-finger gesture does not', async ({ page }) => {
+	await open(page, 'earth');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.locator('[data-view="earth"]').click();
+	const canvas = page.locator('solar-observatory canvas');
+	await canvas.scrollIntoViewIfNeeded();
+	const point = await bodyPoint(page, 'earth', 'moon');
+	const bounds = (await canvas.boundingBox())!;
+	const session = await page.context().newCDPSession(page);
+	const touch = { x: bounds.x + point.x, y: bounds.y + point.y, id: 1 };
+	await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touch] });
+	await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touch, { x: touch.x - 40, y: touch.y + 30, id: 2 }] });
+	await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	await expect(page.locator('[data-view="earth"]')).toHaveAttribute('aria-pressed', 'true');
+	await page.locator('[data-reset]').click();
+	await canvas.scrollIntoViewIfNeeded();
+	const resetBounds = (await canvas.boundingBox())!;
+	const resetPoint = await bodyPoint(page, 'earth', 'moon');
+	await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: resetBounds.x + resetPoint.x, y: resetBounds.y + resetPoint.y, id: 3 }] });
+	await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	await expect(page.locator('[data-view="moon"]')).toHaveAttribute('aria-pressed', 'true');
+	await session.detach();
+});
+
+test('Moon view remains centered during time travel and accelerated playback', async ({ page }) => {
+	await page.addInitScript(() => {
+		const locations = new WeakMap<WebGLUniformLocation, string>();
+		const getLocation = WebGL2RenderingContext.prototype.getUniformLocation;
+		WebGL2RenderingContext.prototype.getUniformLocation = function (program, name) {
+			const location = getLocation.call(this, program, name);
+			if (location) locations.set(location, name);
+			return location;
+		};
+		let moonBuffer: WebGLBuffer | null = null;
+		let modelView: number[] = [];
+		const buffer = WebGL2RenderingContext.prototype.bufferData;
+		WebGL2RenderingContext.prototype.bufferData = function (...args: unknown[]) {
+			const data = args[1];
+			if (data instanceof Float32Array && data.length === 9555 && Math.abs(Math.hypot(data[0], data[1], data[2]) - 0.28) < 1e-6) moonBuffer = this.getParameter(this.ARRAY_BUFFER_BINDING);
+			return Reflect.apply(buffer, this, args);
+		};
+		const upload = WebGL2RenderingContext.prototype.uniformMatrix4fv;
+		WebGL2RenderingContext.prototype.uniformMatrix4fv = function (location, transpose, values, ...rest) {
+			if (location && locations.get(location) === 'modelViewMatrix') modelView = Array.from(values);
+			return upload.call(this, location, transpose, values, ...rest);
+		};
+		const draw = WebGL2RenderingContext.prototype.drawElements;
+		WebGL2RenderingContext.prototype.drawElements = function (...args: number[]) {
+			for (let index = 0; index < this.getParameter(this.MAX_VERTEX_ATTRIBS); index++) {
+				if (moonBuffer && this.getVertexAttrib(index, this.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING) === moonBuffer) {
+					(window as Window & { moonCamera?: number[] }).moonCamera = modelView;
+					break;
+				}
+			}
+			return Reflect.apply(draw, this, args);
+		};
+	});
+	await open(page, 'moon');
+	const bounds = (await page.locator('solar-observatory canvas').boundingBox())!;
+	const offset = new Vector3(0.7, 0.65, 1).normalize().multiplyScalar(2.4 / Math.min(bounds.width / bounds.height / 1.5, 1));
+	const cameraOffset = async () => {
+		const values = await page.evaluate(() => ({ matrix: (window as Window & { moonCamera?: number[] }).moonCamera, time: document.querySelector<HTMLTimeElement>('[data-fullscreen-time]')!.dateTime }));
+		if (!values.matrix) return Infinity;
+		const state = solarState(new Date(values.time));
+		const moon = new Object3D();
+		moon.position.set(...state.moon);
+		moon.lookAt(new Vector3(...state.earth));
+		moon.updateMatrixWorld();
+		const view = new Matrix4().fromArray(values.matrix).multiply(moon.matrixWorld.clone().invert());
+		const camera = new Vector3().setFromMatrixPosition(view.invert());
+		return camera.sub(moon.position).distanceTo(offset);
+	};
+	await expect.poll(cameraOffset).toBeLessThan(0.001);
+	await page.locator('[data-step="1"]').click();
+	await expect.poll(cameraOffset).toBeLessThan(0.001);
+	await page.locator('#solar-speed').selectOption('86400');
+	await page.locator('[data-pause]').click();
+	await expect.poll(async () => Date.parse((await page.locator('[data-fullscreen-time]').getAttribute('datetime'))!)).toBeGreaterThan(Date.parse(isoDate) + 2 * 86_400_000);
+	await page.locator('[data-pause]').click();
+	await expect.poll(cameraOffset).toBeLessThan(0.001);
+	await expect(page.locator('[data-view="moon"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+for (const lang of ['en', 'zh'] as const) {
+	test(`Moon view supports keyboard, fullscreen, layers and remounting in ${lang}`, async ({ page }) => {
+		await open(page);
+		await language(page, lang);
+		await page.getByRole('button', { name: lang === 'en' ? 'Moon view' : '月球视图', exact: true }).press('Enter');
+		await expect(page.locator('[data-view="moon"]')).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.locator('[data-coordinate-origin="moon"]')).toContainText(lang === 'en' ? 'Origin: Moon' : '原点：月球');
+		await page.locator('[data-labels]').check();
+		await page.locator('[data-view="earth"]').click();
+		await expect(page.locator('[data-labels]')).not.toBeChecked();
+		await page.locator('[data-view="moon"]').click();
+		await expect(page.locator('[data-labels]')).toBeChecked();
+		await page.locator('[data-labels]').uncheck();
+		const baseline = await pixels(page);
+		const canvas = page.locator('solar-observatory canvas');
+		await canvas.press('ArrowRight');
+		await canvas.press('+');
+		expect((await pixels(page)).equals(baseline)).toBe(false);
+		await canvas.press('Home');
+		await expect.poll(async () => (await pixels(page)).equals(baseline)).toBe(true);
+		await fullscreen(page, true);
+		await canvas.click({ position: await bodyPoint(page, 'moon', 'moon') });
+		await expect(page.locator('[data-view="moon"]')).toHaveAttribute('aria-pressed', 'true');
+		await fullscreen(page, false);
+		await page.locator('solar-observatory').evaluate((element) => {
+			const parent = element.parentNode!;
+			const next = element.nextSibling;
+			element.remove();
+			parent.insertBefore(element, next);
+		});
+		await expect(page.locator('[data-view="moon"]')).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.locator('[data-coordinate-origin="moon"]')).toBeVisible();
+		await expect(page.locator('[data-fullscreen-time]')).toHaveAttribute('datetime', isoDate);
+	});
 }
 
 test('paused rotation and zoom survive native fullscreen and ordinary resizing', async ({ page }) => {

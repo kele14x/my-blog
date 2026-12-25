@@ -6,6 +6,8 @@ import {
 	moonPhaseIndex, parseTime, solarState, type Point3,
 } from './solar-system';
 
+type View = 'system' | 'earth' | 'moon';
+
 const phases = {
 	en: ['New Moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full Moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'],
 	zh: ['新月', '娥眉月', '上弦月', '盈凸月', '满月', '亏凸月', '下弦月', '残月'],
@@ -151,16 +153,22 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 			return { direction: direction.clone().multiplyScalar((length + 1.2) * sign), sprite };
 		}));
 		const sprites = [...labels, ...axisLabels].map(({ sprite }) => sprite);
-		let view = 'system';
+		let view: View = 'system';
 		let orbitDay = '';
 		let labelLanguage = 'en';
+		const raycaster = new THREE.Raycaster();
+		const pointer = new THREE.Vector2();
+		const bodies = [sun, earth, moon];
+		const bodyViews: View[] = ['system', 'earth', 'moon'];
+		const focusPosition = () => view === 'moon' ? moon.position : view === 'earth' ? earthAxis.position : sun.position;
 
 		function resetView() {
-			const target = view === 'earth' ? earthAxis.position : new THREE.Vector3();
+			const target = focusPosition();
 			eclipticAxes.position.copy(target);
-			eclipticAxes.scale.setScalar(view === 'earth' ? 3.2 / coordinateLength : 1);
+			eclipticAxes.scale.setScalar(view === 'moon' ? 1 / coordinateLength : view === 'earth' ? 3.2 / coordinateLength : 1);
 			controls.target.copy(target);
-			const distance = (view === 'earth' ? 12 : 62) / Math.min(camera.aspect / 1.5, 1);
+			controls.minDistance = view === 'moon' ? 0.8 : 5;
+			const distance = (view === 'moon' ? 2.4 : view === 'earth' ? 12 : 62) / Math.min(camera.aspect / 1.5, 1);
 			camera.position.copy(target).add(new THREE.Vector3(0.7, 0.65, 1).normalize().multiplyScalar(distance));
 			controls.update();
 			requestRender();
@@ -182,16 +190,17 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 
 		return {
 			update(date: Date, state: ReturnType<typeof solarState>) {
-				const previous = earthAxis.position.clone();
+				const previous = focusPosition().clone();
 				earthAxis.position.set(...state.earth);
 				earth.rotation.y = state.earthRotation;
 				moon.position.set(...state.moon);
 				moon.lookAt(earthAxis.position);
 				sunlight.position.copy(earthAxis.position).normalize().multiplyScalar(-50);
-				if (view === 'earth') {
-					camera.position.add(earthAxis.position.clone().sub(previous));
-					controls.target.copy(earthAxis.position);
-					eclipticAxes.position.copy(earthAxis.position);
+				if (view !== 'system') {
+					const target = focusPosition();
+					camera.position.add(target.clone().sub(previous));
+					controls.target.copy(target);
+					eclipticAxes.position.copy(target);
 					controls.update();
 				}
 				moonOrbit.position.copy(earthAxis.position);
@@ -230,7 +239,16 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 				requestRender();
 			},
 			labels(visible: boolean) { bodyLabels.visible = visible; requestRender(); },
-			view(value: string) { view = value; resetView(); },
+			view(value: View) { view = value; resetView(); },
+			pick(clientX: number, clientY: number): View | undefined {
+				const bounds = canvas.getBoundingClientRect();
+				pointer.set((clientX - bounds.left) / bounds.width * 2 - 1, -(clientY - bounds.top) / bounds.height * 2 + 1);
+				scene.updateMatrixWorld();
+				camera.updateMatrixWorld();
+				raycaster.setFromCamera(pointer, camera);
+				const hit = raycaster.intersectObjects(bodies, false)[0];
+				return hit ? bodyViews[bodies.findIndex((body) => body === hit.object)] : undefined;
+			},
 			reset: resetView,
 			orbits(visible: boolean) { earthOrbit.visible = moonOrbit.visible = visible; requestRender(); },
 			axis(visible: boolean) { rotationAxis.visible = visible; requestRender(); },
@@ -279,8 +297,8 @@ class SolarObservatory extends HTMLElement {
 		restoring.hidden = true;
 		fullscreenButton.disabled = !document.fullscreenEnabled;
 		const labelsInput = this.querySelector<HTMLInputElement>('[data-labels]')!;
-		let view: 'system' | 'earth' = this.querySelector<HTMLElement>('[data-view][aria-pressed="true"]')?.dataset.view === 'earth' ? 'earth' : 'system';
-		const labelVisibility = { system: false, earth: false };
+		let view = this.querySelector<HTMLElement>('[data-view][aria-pressed="true"]')!.dataset.view as View;
+		const labelVisibility = { system: false, earth: false, moon: false };
 		labelVisibility[view] = labelsInput.checked;
 		let time = parseTime(dateInput.value) ?? Date.now();
 		let anchor = performance.now();
@@ -446,14 +464,15 @@ class SolarObservatory extends HTMLElement {
 			reanchor();
 			update();
 		}, { signal });
-		this.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.addEventListener('click', () => {
-			view = button.dataset.view as 'system' | 'earth';
+		const setView = (value: View) => {
+			view = value;
 			labelsInput.checked = labelVisibility[view];
 			scene?.labels(labelsInput.checked);
-			this.querySelectorAll('[data-view]').forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+			this.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.view === view)));
 			this.querySelectorAll<HTMLElement>('[data-coordinate-origin]').forEach((element) => { element.hidden = element.dataset.coordinateOrigin !== view; });
 			scene?.view(view);
-		}, { signal }));
+		};
+		this.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.addEventListener('click', () => setView(button.dataset.view as View), { signal }));
 		this.querySelector('[data-reset]')!.addEventListener('click', () => scene?.reset(), { signal });
 		fullscreenButton.addEventListener('click', async () => {
 			fullscreenError.hidden = true;
@@ -500,9 +519,32 @@ class SolarObservatory extends HTMLElement {
 		}, { signal });
 		if (scene) {
 			const canvas = this.querySelector('canvas')!;
+			const pointers = new Map<number, { x: number; y: number; moved: boolean }>();
+			canvas.addEventListener('pointerdown', (event) => {
+				if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || contextLost) return;
+				pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, moved: false });
+				if (pointers.size > 1) for (const pointer of pointers.values()) pointer.moved = true;
+			}, { signal });
+			canvas.addEventListener('pointermove', (event) => {
+				const pointer = pointers.get(event.pointerId);
+				if (pointer && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 5) pointer.moved = true;
+				if (!pointers.size && !contextLost) canvas.style.cursor = scene?.pick(event.clientX, event.clientY) ? 'pointer' : '';
+			}, { signal });
+			canvas.addEventListener('pointerup', (event) => {
+				const pointer = pointers.get(event.pointerId);
+				pointers.delete(event.pointerId);
+				if (!pointer || pointer.moved || contextLost || Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 5) return;
+				const selected = scene?.pick(event.clientX, event.clientY);
+				if (selected) setView(selected);
+				canvas.style.cursor = selected ? 'pointer' : '';
+			}, { signal });
+			canvas.addEventListener('pointercancel', (event) => { pointers.delete(event.pointerId); }, { signal });
+			canvas.addEventListener('pointerleave', () => { canvas.style.cursor = ''; }, { signal });
 			canvas.addEventListener('webglcontextlost', (event) => {
 				event.preventDefault();
 				contextLost = true;
+				pointers.clear();
+				canvas.style.cursor = '';
 				cancelAnimationFrame(frame);
 				frame = 0;
 				restoring.hidden = false;

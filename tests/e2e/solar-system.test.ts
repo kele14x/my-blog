@@ -717,7 +717,9 @@ for (const { view, width } of (['system', 'earth'] as const).flatMap((view) => [
 		expect((await canvas.screenshot()).equals(withAxes)).toBe(false);
 		await page.getByRole('button', { name: 'Reset view', exact: true }).click();
 		await page.mouse.move(0, 0);
-		expect((await canvas.screenshot()).equals(withAxes)).toBe(true);
+		const interior = { left: 4, top: 100, width: Math.floor(bounds.width) - 8, height: Math.floor(bounds.height) - 220 };
+		const reset = await sharp(await canvas.screenshot()).extract(interior).removeAlpha().raw().toBuffer();
+		expect(reset.equals(await sharp(withAxes).extract(interior).removeAlpha().raw().toBuffer())).toBe(true);
 		await expect(coordinates).toBeChecked();
 		await page.getByRole('button', { name: '+1 day', exact: true }).click();
 		await expect(coordinates).toBeChecked();

@@ -9,6 +9,7 @@ const text = {
 	system: ['System view', '全景视图'], earth: ['Earth & Moon', '地月视图'], moon: ['Moon view', '月球视图'],
 	fullscreen: ['Fullscreen', '全屏'], exitFullscreen: ['Exit fullscreen', '退出全屏'],
 	fullscreenError: ['Unable to enter fullscreen. Check your browser permissions.', '无法进入全屏，请检查浏览器权限。'],
+	fullscreenHint: [' · Esc to exit fullscreen', ' · Esc 退出全屏'],
 	reset: ['Reset view', '重置视角'], hint: ['Click or tap a body to focus · Drag to orbit · Scroll or pinch to zoom · Arrow keys to rotate · + / − to zoom · Home to reset · Space to pause/resume', '点击天体切换视角 · 拖动旋转 · 滚轮或双指缩放 · 方向键旋转 · + / − 缩放 · Home 重置 · 空格暂停/继续'],
 	timeControls: ['Time controls', '时间控制'], legendControls: ['Layers & guides', '图例与说明'],
 	time: ['Date & time (UTC)', '日期与时间（UTC）'], now: ['Back to now', '回到此刻'],
@@ -59,26 +60,20 @@ const text = {
 								<i aria-hidden="true"></i>
 								{(['live', 'paused', 'simulation'] as const).map((key) => <span data-status={key} hidden={key !== 'live'}>{text[key].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>)}
 							</span>
-							<div class="fullscreen-controls" data-fullscreen-controls hidden>
-								<time class="fullscreen-time" data-fullscreen-time aria-label="Simulation time (UTC)" hidden></time>
-								<button type="button" data-fullscreen-pause aria-label="Pause simulation" aria-pressed="false">
-									<span data-pause-label>{text.pause.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>
-									<span data-resume-label hidden>{text.resume.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>
-								</button>
-							</div>
+							<time class="fullscreen-time" data-fullscreen-time aria-label="Simulation time (UTC)" hidden></time>
 						</div>
 						<div class="view-buttons" role="group" aria-label="Camera view">
 							{(['system', 'earth', 'moon'] as const).map((view) => <button type="button" data-view={view} aria-pressed={view === 'system' ? 'true' : 'false'}>{text[view].map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>)}
 						</div>
 					</div>
 					<div class="canvas-host">
-						<canvas tabindex="0" role="img" aria-label="Interactive 3D Sun, Earth and Moon" aria-describedby="scene-hint earth-guides-note ecliptic-note" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home Space"></canvas>
+						<canvas tabindex="0" role="img" aria-label="Interactive 3D Sun, Earth and Moon" aria-describedby="scene-hint earth-guides-note ecliptic-note" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home Space Escape"></canvas>
 						<p class="scene-message" role="status" data-loading>{text.loading.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
 						<p class="scene-message" role="status" data-restoring hidden>{text.restoring.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
 						<p class="scene-message" role="status" data-unavailable hidden>{text.unavailable.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
 					</div>
 					<div class="scene-bottom">
-						<p id="scene-hint">{text.hint.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
+						<p id="scene-hint">{text.hint.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}<span class="fullscreen-hint">{text.fullscreenHint.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span></p>
 						<div class="scene-actions">
 							<button type="button" data-reset>{text.reset.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
 							<button type="button" data-fullscreen aria-pressed="false">
@@ -182,12 +177,13 @@ const text = {
 	.scene-toolbar, .scene-bottom { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.2rem; pointer-events: none; }
 	.scene-toolbar { grid-row: 1; }
 	.scene-status { display: flex; flex-direction: column; gap: 0.4rem; }
-	.fullscreen-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
-	.fullscreen-controls button { font-size: 0.75rem; padding: 0.35rem 0.45rem; }
 	.fullscreen-time { font: 0.8rem monospace; white-space: nowrap; text-shadow: 0 1px 4px #171522, 0 0 8px #171522; }
 	:global(:root:has(solar-observatory .viewport:fullscreen)) { scrollbar-gutter: auto; }
 	.viewport:fullscreen { width: 100vw; height: 100vh; box-sizing: border-box; grid-template-rows: auto minmax(0, 1fr) auto; border: 0; border-radius: 0; box-shadow: none; }
-	.viewport:fullscreen .scene-toolbar { flex-wrap: wrap; }
+	.viewport:fullscreen .view-buttons, .viewport:fullscreen .scene-actions { display: none; }
+	.viewport:fullscreen .scene-bottom p { max-width: none; }
+	.fullscreen-hint { display: none; }
+	.viewport:fullscreen .fullscreen-hint { display: inline; }
 	.fullscreen-error { position: absolute; z-index: 2; top: 4rem; left: 1rem; right: 1rem; padding: 0.75rem; font-size: 0.8rem; background: #171522; }
 	.status { display: inline-flex; align-items: center; gap: 0.5rem; font: 0.8rem monospace; white-space: nowrap; text-shadow: 0 1px 4px #171522, 0 0 8px #171522; }
 	.status i { width: 7px; height: 7px; background: #a8d8aa; border-radius: 50%; }

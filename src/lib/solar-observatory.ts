@@ -47,13 +47,17 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 	const scene = new THREE.Scene();
 	let initializedControls: OrbitControls | undefined;
+	let controlsChange: (() => void) | undefined;
 	let observer: ResizeObserver | undefined;
+	const events = new AbortController();
 	let disposed = false;
 	const dispose = () => {
 		if (disposed) return;
 		disposed = true;
+		events.abort();
+		host.dataset.cameraMotion = 'idle';
 		observer?.disconnect();
-		initializedControls?.removeEventListener('change', requestRender);
+		if (controlsChange) initializedControls?.removeEventListener('change', controlsChange);
 		initializedControls?.dispose();
 		if (scene.background instanceof THREE.Texture) scene.background.dispose();
 		scene.background = null;
@@ -79,7 +83,6 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 		controls.enablePan = false;
 		controls.minDistance = 5;
 		controls.maxDistance = 180;
-		controls.addEventListener('change', requestRender);
 
 		const textureLoader = new THREE.TextureLoader();
 		const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -162,23 +165,99 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 		const bodyViews: View[] = ['system', 'earth', 'moon'];
 		const focusPosition = () => view === 'moon' ? moon.position : view === 'earth' ? earthAxis.position : sun.position;
 
-		function resetView() {
+		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+		let updatingControls = false;
+		let lastRadius = 0;
+		let transition: {
+			started: number; duration: number; targetOffset: THREE.Vector3;
+			from: THREE.Spherical; to: THREE.Spherical; framing: boolean;
+		} | undefined;
+		const minDistance = () => view === 'moon' ? 0.8 : 5;
+		const cameraOffset = () => new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+		const syncControls = () => {
+			updatingControls = true;
+			controls.update();
+			updatingControls = false;
+			lastRadius = camera.position.distanceTo(controls.target);
+		};
+		const stopTransition = () => {
+			transition = undefined;
+			host.dataset.cameraMotion = 'idle';
+			controls.minDistance = Math.min(minDistance(), camera.position.distanceTo(controls.target));
+		};
+		function animateCamera(to: THREE.Spherical, duration: number, animate = true, framing = transition?.framing ?? false) {
+			to.radius = THREE.MathUtils.clamp(to.radius, minDistance(), controls.maxDistance);
+			to.makeSafe();
+			const from = cameraOffset();
+			to.theta = from.theta + Math.atan2(Math.sin(to.theta - from.theta), Math.cos(to.theta - from.theta));
+			if (!animate || reducedMotion.matches) {
+				stopTransition();
+				controls.minDistance = minDistance();
+				controls.target.copy(focusPosition());
+				camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(to));
+				syncControls();
+			} else {
+				transition = { started: performance.now(), duration, targetOffset: controls.target.clone().sub(focusPosition()), from, to, framing };
+				controls.minDistance = Math.min(minDistance(), from.radius);
+				host.dataset.cameraMotion = 'moving';
+			}
+			requestRender();
+		}
+		function advanceCamera(timestamp: number) {
+			if (!transition) return;
+			const progress = reducedMotion.matches ? 1 : THREE.MathUtils.clamp((timestamp - transition.started) / transition.duration, 0, 1);
+			const eased = progress * progress * (3 - 2 * progress);
+			const { from, to, targetOffset } = transition;
+			const spherical = new THREE.Spherical(
+				Math.exp(THREE.MathUtils.lerp(Math.log(from.radius), Math.log(to.radius), eased)),
+				THREE.MathUtils.lerp(from.phi, to.phi, eased),
+				THREE.MathUtils.lerp(from.theta, to.theta, eased),
+			);
+			controls.target.copy(focusPosition()).addScaledVector(targetOffset, 1 - eased);
+			camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(progress === 1 ? to : spherical));
+			syncControls();
+			if (progress === 1) {
+				stopTransition();
+				controls.minDistance = minDistance();
+			}
+		}
+		controlsChange = () => {
+			if (!updatingControls) {
+				const offset = cameraOffset();
+				if (lastRadius > 0 && Math.abs(offset.radius - lastRadius) > 0.00001 && !reducedMotion.matches) {
+					const to = transition?.to.clone() ?? offset.clone();
+					if (transition) to.radius *= offset.radius / lastRadius;
+					const duration = transition && transition.targetOffset.lengthSq() > 0.00001 ? 450 : 180;
+					// OrbitControls supplies wheel/pinch deltas; only the transition moves the rendered camera.
+					offset.radius = lastRadius;
+					camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(offset));
+					animateCamera(to, duration);
+				} else {
+					stopTransition();
+					lastRadius = offset.radius;
+				}
+			}
+			requestRender();
+		};
+		controls.addEventListener('change', controlsChange);
+		canvas.addEventListener('pointerdown', stopTransition, { capture: true, signal: events.signal });
+		reducedMotion.addEventListener('change', () => { advanceCamera(performance.now()); requestRender(); }, { signal: events.signal });
+
+		function resetView(animate = true) {
 			const target = focusPosition();
 			eclipticAxes.position.copy(target);
 			eclipticAxes.scale.setScalar(view === 'moon' ? 1 / coordinateLength : view === 'earth' ? 3.2 / coordinateLength : 1);
-			controls.target.copy(target);
-			controls.minDistance = view === 'moon' ? 0.8 : 5;
 			const distance = (view === 'moon' ? 2.4 : view === 'earth' ? 12 : 62) / Math.min(camera.aspect / 1.5, 1);
-			camera.position.copy(target).add(new THREE.Vector3(0.7, 0.65, 1).normalize().multiplyScalar(distance));
-			controls.update();
-			requestRender();
+			animateCamera(new THREE.Spherical().setFromVector3(new THREE.Vector3(0.7, 0.65, 1).normalize().multiplyScalar(distance)), 450, animate, true);
 		}
 
 		function resize() {
 			const width = host.clientWidth;
 			const height = host.clientHeight;
 			if (width <= 0 || height <= 0) return;
+			const previousScale = Math.min(camera.aspect / 1.5, 1);
 			camera.aspect = width / height;
+			if (transition?.framing) transition.to.radius = THREE.MathUtils.clamp(transition.to.radius * previousScale / Math.min(camera.aspect / 1.5, 1), minDistance(), controls.maxDistance);
 			camera.updateProjectionMatrix();
 			renderer.setSize(width, height, false);
 			requestRender();
@@ -186,7 +265,7 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 		observer = new ResizeObserver(resize);
 		observer.observe(host);
 		resize();
-		resetView();
+		resetView(false);
 
 		return {
 			update(date: Date, state: ReturnType<typeof solarState>) {
@@ -198,10 +277,11 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 				sunlight.position.copy(earthAxis.position).normalize().multiplyScalar(-50);
 				if (view !== 'system') {
 					const target = focusPosition();
-					camera.position.add(target.clone().sub(previous));
-					controls.target.copy(target);
+					const movement = target.clone().sub(previous);
+					camera.position.add(movement);
+					controls.target.add(movement);
 					eclipticAxes.position.copy(target);
-					controls.update();
+					syncControls();
 				}
 				moonOrbit.position.copy(earthAxis.position);
 				const day = date.toISOString().slice(0, 10);
@@ -215,7 +295,9 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 				}
 				requestRender();
 			},
-			render() {
+			animating: () => transition !== undefined,
+			render(timestamp: number) {
+				advanceCamera(timestamp);
 				if (host.clientWidth <= 0 || host.clientHeight <= 0) return;
 				for (const { sprite, object, radius } of labels) {
 					sprite.position.copy(object.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(0, radius + 0.6, 0));
@@ -239,7 +321,7 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 				requestRender();
 			},
 			labels(visible: boolean) { bodyLabels.visible = visible; requestRender(); },
-			view(value: View) { view = value; resetView(); },
+			view(value: View, animate = true) { view = value; resetView(animate); },
 			pick(clientX: number, clientY: number): View | undefined {
 				const bounds = canvas.getBoundingClientRect();
 				pointer.set((clientX - bounds.left) / bounds.width * 2 - 1, -(clientY - bounds.top) / bounds.height * 2 + 1);
@@ -255,18 +337,22 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 			equator(visible: boolean) { equator.visible = visible; requestRender(); },
 			coordinates(visible: boolean) { eclipticAxes.visible = coordinateLabels.visible = visible; requestRender(); },
 			key(key: string) {
-				const offset = camera.position.clone().sub(controls.target);
-				const spherical = new THREE.Spherical().setFromVector3(offset);
+				if (['+', '=', '-', '_'].includes(key)) {
+					const to = transition?.to.clone() ?? cameraOffset();
+					to.radius *= key === '+' || key === '=' ? 0.9 : 1.1;
+					animateCamera(to, transition && transition.targetOffset.lengthSq() > 0.00001 ? 450 : 180);
+					return;
+				}
+				stopTransition();
+				const spherical = cameraOffset();
 				if (key === 'ArrowLeft') spherical.theta -= 0.1;
 				if (key === 'ArrowRight') spherical.theta += 0.1;
 				if (key === 'ArrowUp') spherical.phi -= 0.1;
 				if (key === 'ArrowDown') spherical.phi += 0.1;
-				if (key === '+' || key === '=') spherical.radius *= 0.9;
-				if (key === '-' || key === '_') spherical.radius *= 1.1;
 				spherical.makeSafe();
 				spherical.radius = THREE.MathUtils.clamp(spherical.radius, controls.minDistance, controls.maxDistance);
 				camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(spherical));
-				controls.update();
+				syncControls();
 			},
 			dispose,
 		};
@@ -290,8 +376,6 @@ class SolarObservatory extends HTMLElement {
 		const viewport = this.querySelector<HTMLElement>('.viewport')!;
 		const fullscreenButton = this.querySelector<HTMLButtonElement>('[data-fullscreen]')!;
 		const fullscreenTime = this.querySelector<HTMLTimeElement>('[data-fullscreen-time]')!;
-		const fullscreenPauseButton = this.querySelector<HTMLButtonElement>('[data-fullscreen-pause]')!;
-		const fullscreenControls = this.querySelector<HTMLElement>('[data-fullscreen-controls]')!;
 		const fullscreenError = this.querySelector<HTMLElement>('[data-fullscreen-error]')!;
 		const restoring = this.querySelector<HTMLElement>('[data-restoring]')!;
 		restoring.hidden = true;
@@ -316,18 +400,19 @@ class SolarObservatory extends HTMLElement {
 
 		const renderFrame = (timestamp: number) => {
 			if (document.hidden || contextLost) { frame = 0; return; }
-			if (!paused && speed > 1) {
+			const continuous = (!paused && speed > 1) || scene?.animating();
+			if (continuous) {
 				const elapsed = timestamp - lastFrame;
 				if (elapsed < frameInterval) {
 					frame = requestAnimationFrame(renderFrame);
 					return;
 				}
 				lastFrame = timestamp - elapsed % frameInterval;
-				tick(false);
+				if (!paused && speed > 1) tick(false);
 			}
-			scene?.render();
+			scene?.render(timestamp);
 			frame = 0;
-			if (!paused && speed > 1) requestRender();
+			if ((!paused && speed > 1) || scene?.animating()) requestRender();
 		};
 		const requestRender = () => {
 			if (!frame && scene && !document.hidden && !contextLost) frame = requestAnimationFrame(renderFrame);
@@ -339,7 +424,7 @@ class SolarObservatory extends HTMLElement {
 			scene.axis(this.querySelector<HTMLInputElement>('[data-axis]')!.checked);
 			scene.equator(this.querySelector<HTMLInputElement>('[data-equator]')!.checked);
 			scene.coordinates(this.querySelector<HTMLInputElement>('[data-coordinates]')!.checked);
-			scene.view(view);
+			scene.view(view, false);
 			this.querySelector<HTMLElement>('[data-unavailable]')!.hidden = true;
 			this.querySelector<HTMLCanvasElement>('canvas')!.hidden = false;
 			this.querySelectorAll<HTMLButtonElement>('[data-view], [data-reset]').forEach((button) => { button.disabled = false; });
@@ -388,8 +473,6 @@ class SolarObservatory extends HTMLElement {
 			status.dataset.mode = mode;
 			this.querySelectorAll<HTMLElement>('[data-status]').forEach((element) => { element.hidden = element.dataset.status !== mode; });
 			pauseButton.setAttribute('aria-pressed', String(paused));
-			fullscreenPauseButton.setAttribute('aria-pressed', String(paused));
-			fullscreenPauseButton.setAttribute('aria-label', language() === 'zh' ? paused ? '继续模拟' : '暂停模拟' : paused ? 'Resume simulation' : 'Pause simulation');
 			this.querySelectorAll<HTMLElement>('[data-pause-label]').forEach((element) => { element.hidden = paused; });
 			this.querySelectorAll<HTMLElement>('[data-resume-label]').forEach((element) => { element.hidden = !paused; });
 			this.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((button) => {
@@ -438,7 +521,6 @@ class SolarObservatory extends HTMLElement {
 			update();
 		};
 		pauseButton.addEventListener('click', togglePause, { signal });
-		fullscreenPauseButton.addEventListener('click', togglePause, { signal });
 		this.querySelector('[data-now]')!.addEventListener('click', () => {
 			clearError();
 			time = Date.now();
@@ -489,7 +571,7 @@ class SolarObservatory extends HTMLElement {
 			this.querySelector<HTMLElement>('[data-enter-fullscreen]')!.hidden = active;
 			this.querySelector<HTMLElement>('[data-exit-fullscreen]')!.hidden = !active;
 			fullscreenTime.hidden = !active;
-			fullscreenControls.hidden = !active;
+			if (active) this.querySelector('canvas')!.focus({ preventScroll: true });
 			fullscreenError.hidden = true;
 			updateControls();
 			requestRender();
@@ -509,6 +591,9 @@ class SolarObservatory extends HTMLElement {
 			if (event.key === ' ') {
 				event.preventDefault();
 				if (!event.repeat) togglePause();
+			} else if (event.key === 'Escape' && document.fullscreenElement === viewport) {
+				event.preventDefault();
+				void document.exitFullscreen();
 			} else if (event.key === 'Home') {
 				event.preventDefault();
 				scene?.reset();

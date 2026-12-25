@@ -6,6 +6,7 @@ import { starCubePositions } from '../../src/lib/starfield';
 import starCatalog from '../../src/lib/bright-stars.json' with { type: 'json' };
 
 const route = '/projects/orbital-observatory/';
+test.beforeEach(async ({ page }) => { await page.emulateMedia({ reducedMotion: 'reduce' }); });
 const date = new Date('2024-04-08T18:21:00Z');
 const colors = { sun: [255, 212, 155], earth: [179, 224, 233], moon: [226, 221, 235], x: [255, 146, 126], y: [155, 221, 156], z: [174, 185, 255] };
 
@@ -75,41 +76,46 @@ for (const width of [1280, 320, 390]) {
 			await page.keyboard.press('Escape');
 		}
 		const enter = width === 390 ? '全屏' : 'Fullscreen';
-		const exit = width === 390 ? '退出全屏' : 'Exit fullscreen';
 		const earth = width === 390 ? '地月视图' : 'Earth & Moon';
-		const reset = width === 390 ? '重置视角' : 'Reset view';
 		const viewport = page.locator('.viewport');
 		const canvas = viewport.locator('canvas');
 		const time = viewport.locator('[data-fullscreen-time]');
 		await expect(time).toBeHidden();
 		const originalBounds = (await viewport.boundingBox())!;
+		await page.getByRole('button', { name: earth, exact: true }).click();
 		await page.getByRole('button', { name: enter, exact: true }).click();
 		await expect.poll(() => viewport.evaluate((node) => document.fullscreenElement === node)).toBe(true);
 		await expect(time).toBeVisible();
 		await expect(time).toHaveText('2024-04-08 18:21:00 UTC');
 		await expect(time).toHaveAttribute('datetime', date.toISOString());
-		await expect(page.getByRole('button', { name: exit, exact: true })).toHaveAttribute('aria-pressed', 'true');
+		await expect(viewport.getByRole('button')).toHaveCount(0);
+		await expect(viewport.locator('button:visible')).toHaveCount(0);
+		await expect(viewport.locator('.view-buttons')).toBeHidden();
+		await expect(viewport.locator('.scene-actions')).toBeHidden();
+		await expect(canvas).toBeFocused();
 		await expect.poll(async () => (await viewport.boundingBox())!.height).toBe(844);
 		const bounds = (await viewport.boundingBox())!;
 		expect(bounds).toEqual({ x: 0, y: 0, width, height: 844 });
 		expect(await canvas.boundingBox()).toEqual(bounds);
-		for (const selector of ['.scene-toolbar', '.scene-bottom', '[data-fullscreen-time]', '[data-fullscreen]']) {
+		for (const selector of ['.scene-toolbar', '.scene-bottom', '[data-fullscreen-time]']) {
 			const control = (await viewport.locator(selector).boundingBox())!;
 			expect(control.x).toBeGreaterThanOrEqual(0);
 			expect(control.y).toBeGreaterThanOrEqual(0);
 			expect(control.x + control.width).toBeLessThanOrEqual(width);
 			expect(control.y + control.height).toBeLessThanOrEqual(844);
 		}
-		await page.getByRole('button', { name: earth, exact: true }).click();
-		await expect(page.getByRole('button', { name: earth, exact: true })).toHaveAttribute('aria-pressed', 'true');
-		await canvas.focus();
+		await expect(viewport.locator('[data-view="earth"]')).toHaveAttribute('aria-pressed', 'true');
+		await page.keyboard.press('Home');
 		const before = await canvas.screenshot();
 		await page.keyboard.press('+');
 		expect((await canvas.screenshot()).equals(before)).toBe(false);
-		await page.getByRole('button', { name: reset, exact: true }).click();
+		await page.keyboard.press('ArrowRight');
+		await page.keyboard.press('-');
+		await page.keyboard.press('Home');
 		await page.mouse.move(0, 0);
+		await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(true);
 		await viewport.screenshot({ path: `test-results/solar-fullscreen-${width}.png` });
-		await page.getByRole('button', { name: exit, exact: true }).click();
+		await page.keyboard.press('Escape');
 		await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
 		await expect(time).toBeHidden();
 		await expect(page.getByRole('button', { name: enter, exact: true })).toHaveAttribute('aria-pressed', 'false');
@@ -118,8 +124,7 @@ for (const width of [1280, 320, 390]) {
 		await expect(page.getByRole('button', { name: earth, exact: true })).toHaveAttribute('aria-pressed', 'true');
 		await page.getByRole('button', { name: enter, exact: true }).click();
 		await expect(time).toBeVisible();
-		// Headless Chromium does not route synthetic Escape through browser UI.
-		await page.evaluate(() => document.exitFullscreen());
+		await page.keyboard.press('Escape');
 		await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
 		await expect(time).toBeHidden();
 		await expect(page.getByRole('button', { name: enter, exact: true })).toHaveAttribute('aria-pressed', 'false');
@@ -134,7 +139,7 @@ test('fullscreen time follows real time and accelerated playback', async ({ page
 	await expect(time).toBeVisible();
 	const initial = Date.parse((await time.getAttribute('datetime'))!);
 	await expect.poll(async () => Date.parse((await time.getAttribute('datetime'))!)).toBeGreaterThan(initial + 500);
-	await page.getByRole('button', { name: 'Exit fullscreen', exact: true }).click();
+	await page.keyboard.press('Escape');
 	const input = page.getByLabel('Date & time (UTC)');
 	await input.fill(date.toISOString().slice(0, 19));
 	await input.press('Tab');
@@ -144,14 +149,14 @@ test('fullscreen time follows real time and accelerated playback', async ({ page
 	await expect(time).toBeVisible();
 	const accelerated = Date.parse((await time.getAttribute('datetime'))!);
 	await expect.poll(async () => Date.parse((await time.getAttribute('datetime'))!)).toBeGreaterThan(accelerated + 3_600_000);
-	await page.getByRole('button', { name: 'Exit fullscreen', exact: true }).click();
+	await page.keyboard.press('Escape');
 	await page.getByRole('button', { name: 'Pause', exact: true }).click();
 	const paused = await time.getAttribute('datetime');
 	await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
 	await expect(time).toHaveAttribute('datetime', paused!);
-	await page.getByRole('button', { name: 'Reset view', exact: true }).click();
+	await page.keyboard.press('Home');
 	await expect(time).toHaveAttribute('datetime', paused!);
-	await page.getByRole('button', { name: 'Exit fullscreen', exact: true }).click();
+	await page.keyboard.press('Escape');
 });
 
 test('fullscreen handles unavailable browsers and denied requests', async ({ page }) => {
@@ -174,7 +179,7 @@ test('fullscreen handles unavailable browsers and denied requests', async ({ pag
 	await button.click();
 	await expect(page.locator('[data-fullscreen-time]')).toBeVisible();
 	await expect(page.locator('[data-fullscreen-error]')).toBeHidden();
-	await page.getByRole('button', { name: 'Exit fullscreen', exact: true }).click();
+	await page.keyboard.press('Escape');
 	expect(failures).toEqual([]);
 	await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
 	await page.reload();

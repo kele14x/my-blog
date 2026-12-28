@@ -215,6 +215,10 @@ const text = {
 	.date-field, .speed-field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
 	.date-field label, .speed-field label { font-size: 0.8rem; }
 	input[type="datetime-local"], .speed-field select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 42px; }
+	/* iOS Safari sizes date inputs as content-box despite border-box, adding padding and border on top of width: 100%. */
+	@supports (-webkit-touch-callout: none) {
+		input[type="datetime-local"] { width: calc(100% - 1.3rem - 4px); }
+	}
 	.time-buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-top: 1rem; }
 	.now-button { background: var(--accent); color: var(--page-bg); border-color: var(--accent); }
 	.now-button:hover { background: var(--accent-dark); }

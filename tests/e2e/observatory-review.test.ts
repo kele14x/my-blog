@@ -195,27 +195,25 @@ test.describe('smooth camera motion', () => {
 		});
 	}
 
-	test('repeated keyboard and wheel zoom accumulates without jumps and respects limits', async ({ page }) => {
+	test('keyboard and wheel zoom apply immediately and respect limits', async ({ page }) => {
 		await start(page, 'earth');
 		const canvas = page.locator('solar-observatory canvas');
 		const host = page.locator('.canvas-host');
-		const before = await cameraPosition(page);
 		await canvas.press('+');
-		expect((await cameraPosition(page)).distanceTo(before)).toBeLessThan(0.001);
-		await page.clock.runFor(80);
-		const middle = await cameraPosition(page);
-		expect(middle.distanceTo(before)).toBeGreaterThan(0.001);
-		expect(middle.distanceTo(await resetPosition(page, 'earth', 0.9))).toBeGreaterThan(0.001);
+		await page.clock.runFor(50);
+		expect((await cameraPosition(page)).distanceTo(await resetPosition(page, 'earth', 0.9))).toBeLessThan(0.001);
 		await canvas.press('+');
 		await canvas.press('+');
-		await page.clock.runFor(250);
+		await page.clock.runFor(50);
 		expect((await cameraPosition(page)).distanceTo(await resetPosition(page, 'earth', 0.9 ** 3))).toBeLessThan(0.001);
 		await canvas.hover();
 		await page.mouse.wheel(0, -100);
-		await expect(host).toHaveAttribute('data-camera-motion', 'moving');
+		await page.clock.runFor(50);
+		expect((await cameraPosition(page)).distanceTo(await resetPosition(page, 'earth', 0.9 ** 3 * 0.95))).toBeLessThan(0.001);
 		await page.mouse.wheel(0, -100);
-		await page.clock.runFor(250);
+		await page.clock.runFor(50);
 		expect((await cameraPosition(page)).distanceTo(await resetPosition(page, 'earth', 0.9 ** 3 * 0.95 ** 2))).toBeLessThan(0.001);
+		await expect(host).toHaveAttribute('data-camera-motion', 'idle');
 		for (let step = 0; step < 30; step++) await canvas.press('+');
 		await page.clock.runFor(250);
 		const focus = new Vector3(...solarState(new Date(isoDate)).earth);
@@ -258,7 +256,7 @@ test.describe('smooth camera motion', () => {
 		expect((await cameraPosition(page)).distanceTo(await resetPosition(page, 'moon'))).toBeLessThan(0.001);
 	});
 
-	test('touch pinch zoom eases toward its accumulated distance', async ({ page }) => {
+	test('touch pinch zoom follows the gesture directly', async ({ page }) => {
 		await start(page, 'earth');
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.locator('[data-view="earth"]').click();
@@ -271,13 +269,13 @@ test.describe('smooth camera motion', () => {
 		const touches = (distance: number) => [{ x: center.x - distance / 2, y: center.y, id: 1 }, { x: center.x + distance / 2, y: center.y, id: 2 }];
 		await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touches(100) });
 		await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touches(140) });
-		await expect(page.locator('.canvas-host')).toHaveAttribute('data-camera-motion', 'moving');
-		await page.clock.runFor(80);
-		expect((await cameraPosition(page)).distanceTo(await resetPosition(page, 'earth', 1 / 1.4))).toBeGreaterThan(0.001);
+		await page.clock.runFor(50);
+		expect((await cameraPosition(page)).distanceTo(await resetPosition(page, 'earth', 1 / 1.4))).toBeLessThan(0.001);
+		await expect(page.locator('.canvas-host')).toHaveAttribute('data-camera-motion', 'idle');
 		await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touches(160) });
-		await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-		await page.clock.runFor(250);
+		await page.clock.runFor(50);
 		expect((await cameraPosition(page)).distanceTo(await resetPosition(page, 'earth', 1 / 1.6))).toBeLessThan(0.001);
+		await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 		await expect(page.locator('[data-view="earth"]')).toHaveAttribute('aria-pressed', 'true');
 		await session.detach();
 	});
@@ -322,7 +320,7 @@ test.describe('smooth camera motion', () => {
 		await expect(page.locator('.canvas-host')).toHaveAttribute('data-camera-motion', 'idle');
 	});
 
-	test('body picking and button-free fullscreen retain animated zoom and reset', async ({ page }) => {
+	test('body picking and button-free fullscreen retain zoom and reset', async ({ page }) => {
 		await start(page);
 		const canvas = page.locator('solar-observatory canvas');
 		await canvas.click({ position: await bodyPoint(page, 'system', 'earth') });
@@ -339,10 +337,9 @@ test.describe('smooth camera motion', () => {
 		await page.clock.runFor(500);
 		expect((await cameraPosition(page)).distanceTo(await resetPosition(page, 'moon'))).toBeLessThan(0.001);
 		await canvas.press('+');
-		await page.clock.runFor(80);
-		await expect(page.locator('.canvas-host')).toHaveAttribute('data-camera-motion', 'moving');
-		await page.clock.runFor(250);
+		await page.clock.runFor(50);
 		expect((await cameraPosition(page)).distanceTo(await resetPosition(page, 'moon', 0.9))).toBeLessThan(0.001);
+		await expect(page.locator('.canvas-host')).toHaveAttribute('data-camera-motion', 'idle');
 		await canvas.press('Home');
 		await page.clock.runFor(500);
 		expect((await cameraPosition(page)).distanceTo(await resetPosition(page, 'moon'))).toBeLessThan(0.001);
@@ -404,7 +401,7 @@ test.describe('smooth camera motion', () => {
 		await expect(host).toHaveAttribute('data-camera-motion', 'idle');
 		expect((await cameraPosition(page)).distanceTo(await resetPosition(page, 'earth'))).toBeLessThan(0.001);
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
-		await canvas.press('+');
+		await page.locator('[data-view="moon"]').click();
 		await page.clock.runFor(50);
 		await page.evaluate(() => {
 			document.querySelector('solar-observatory')!.remove();

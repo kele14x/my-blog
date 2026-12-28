@@ -174,9 +174,6 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 
 		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 		let updatingControls = false;
-		let lastRadius = 0;
-		let lastTheta = 0;
-		let lastPhi = 0;
 		let transition: {
 			started: number; duration: number; targetOffset: THREE.Vector3;
 			from: THREE.Spherical; to: THREE.Spherical; framing: boolean;
@@ -187,10 +184,6 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 			updatingControls = true;
 			controls.update();
 			updatingControls = false;
-			const offset = cameraOffset();
-			lastRadius = offset.radius;
-			lastTheta = offset.theta;
-			lastPhi = offset.phi;
 		};
 		const stopTransition = () => {
 			if (transition && transition.targetOffset.lengthSq() > 0) {
@@ -240,31 +233,7 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 			}
 		}
 		controlsChange = () => {
-			if (!updatingControls) {
-				const offset = cameraOffset();
-				const rotated = Math.abs(offset.theta - lastTheta) > 1e-6 || Math.abs(offset.phi - lastPhi) > 1e-6;
-				lastTheta = offset.theta;
-				lastPhi = offset.phi;
-				if (lastRadius > 0 && Math.abs(offset.radius - lastRadius) > 0.00001 && !reducedMotion.matches) {
-					const to = transition?.to.clone() ?? offset.clone();
-					if (transition) {
-						to.radius *= offset.radius / lastRadius;
-						// Two-finger rotation reaches OrbitControls one pointer at a time, so keep following it instead of pinning the angles from the first change.
-						if (rotated) {
-							to.theta = offset.theta;
-							to.phi = offset.phi;
-						}
-					}
-					const duration = transition && transition.targetOffset.lengthSq() > 0.00001 ? 450 : 180;
-					// OrbitControls supplies wheel/pinch deltas; only the transition moves the rendered camera.
-					offset.radius = lastRadius;
-					camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(offset));
-					animateCamera(to, duration);
-				} else {
-					stopTransition();
-					lastRadius = offset.radius;
-				}
-			}
+			if (!updatingControls) stopTransition();
 			requestRender();
 		};
 		controls.addEventListener('change', controlsChange);
@@ -368,18 +337,14 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 			equator(visible: boolean) { equator.visible = visible; requestRender(); },
 			coordinates(visible: boolean) { eclipticAxes.visible = coordinateLabels.visible = visible; requestRender(); },
 			key(key: string) {
-				if (['+', '=', '-', '_'].includes(key)) {
-					const to = transition?.to.clone() ?? cameraOffset();
-					to.radius *= key === '+' || key === '=' ? 0.9 : 1.1;
-					animateCamera(to, transition && transition.targetOffset.lengthSq() > 0.00001 ? 450 : 180);
-					return;
-				}
 				stopTransition();
 				const spherical = cameraOffset();
 				if (key === 'ArrowLeft') spherical.theta -= 0.1;
 				if (key === 'ArrowRight') spherical.theta += 0.1;
 				if (key === 'ArrowUp') spherical.phi -= 0.1;
 				if (key === 'ArrowDown') spherical.phi += 0.1;
+				if (key === '+' || key === '=') spherical.radius *= 0.9;
+				if (key === '-' || key === '_') spherical.radius *= 1.1;
 				spherical.makeSafe();
 				spherical.radius = THREE.MathUtils.clamp(spherical.radius, controls.minDistance, controls.maxDistance);
 				camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(spherical));
@@ -405,12 +370,12 @@ class SolarObservatory extends HTMLElement {
 		const pauseButton = this.querySelector<HTMLButtonElement>('[data-pause]')!;
 		const status = this.querySelector<HTMLElement>('.status')!;
 		const viewport = this.querySelector<HTMLElement>('.viewport')!;
-		const fullscreenButton = this.querySelector<HTMLButtonElement>('[data-fullscreen]')!;
+		const fullscreenButton = this.querySelector<HTMLButtonElement>('[data-fullscreen]');
 		const fullscreenTime = this.querySelector<HTMLTimeElement>('[data-fullscreen-time]')!;
 		const fullscreenError = this.querySelector<HTMLElement>('[data-fullscreen-error]')!;
 		const restoring = this.querySelector<HTMLElement>('[data-restoring]')!;
 		restoring.hidden = true;
-		fullscreenButton.disabled = !document.fullscreenEnabled;
+		if (!document.fullscreenEnabled) fullscreenButton?.remove();
 		const labelsInput = this.querySelector<HTMLInputElement>('[data-labels]')!;
 		let view = this.querySelector<HTMLElement>('[data-view][aria-pressed="true"]')!.dataset.view as View;
 		const labelVisibility = { system: false, earth: false, moon: false };
@@ -492,7 +457,6 @@ class SolarObservatory extends HTMLElement {
 			this.querySelector('.legend-panel')!.setAttribute('aria-label', lang === 'zh' ? '图例与说明' : 'Layers & guides');
 			this.querySelector('.view-buttons')!.setAttribute('aria-label', lang === 'zh' ? '相机视角' : 'Camera view');
 			fullscreenTime.setAttribute('aria-label', lang === 'zh' ? '模拟时间（UTC）' : 'Simulation time (UTC)');
-			fullscreenButton.title = document.fullscreenEnabled ? '' : lang === 'zh' ? '此浏览器不支持全屏' : 'Fullscreen is unavailable in this browser';
 			updateControls();
 		};
 		const updateControls = () => {
@@ -587,7 +551,7 @@ class SolarObservatory extends HTMLElement {
 		};
 		this.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.addEventListener('click', () => setView(button.dataset.view as View), { signal }));
 		this.querySelector('[data-reset]')!.addEventListener('click', () => scene?.reset(), { signal });
-		fullscreenButton.addEventListener('click', async () => {
+		fullscreenButton?.addEventListener('click', async () => {
 			fullscreenError.hidden = true;
 			try {
 				if (document.fullscreenElement === viewport) await document.exitFullscreen();
@@ -598,9 +562,11 @@ class SolarObservatory extends HTMLElement {
 		}, { signal });
 		const updateFullscreen = () => {
 			const active = document.fullscreenElement === viewport;
-			fullscreenButton.setAttribute('aria-pressed', String(active));
-			this.querySelector<HTMLElement>('[data-enter-fullscreen]')!.hidden = active;
-			this.querySelector<HTMLElement>('[data-exit-fullscreen]')!.hidden = !active;
+			if (fullscreenButton?.isConnected) {
+				fullscreenButton.setAttribute('aria-pressed', String(active));
+				this.querySelector<HTMLElement>('[data-enter-fullscreen]')!.hidden = active;
+				this.querySelector<HTMLElement>('[data-exit-fullscreen]')!.hidden = !active;
+			}
 			fullscreenTime.hidden = !active;
 			if (active) this.querySelector('canvas')!.focus({ preventScroll: true });
 			fullscreenError.hidden = true;

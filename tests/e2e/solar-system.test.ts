@@ -183,9 +183,9 @@ test('fullscreen handles unavailable browsers and denied requests', async ({ pag
 	expect(failures).toEqual([]);
 	await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
 	await page.reload();
-	await expect(button).toBeDisabled();
-	await expect(button).toHaveAttribute('title', 'Fullscreen is unavailable in this browser');
+	await expect(button).toHaveCount(0);
 	await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
+	expect(failures).toEqual([]);
 });
 
 for (const width of [1280, 390]) {

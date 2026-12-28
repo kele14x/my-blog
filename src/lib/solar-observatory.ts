@@ -396,6 +396,10 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 	}
 }
 
+const RATES = [1, 3600, 86400];
+const RATE_LABELS = ['1×', '1h/s', '1d/s'];
+const TIERS = [3600, 86400];
+
 class SolarObservatory extends HTMLElement {
 	private cleanup?: () => void;
 
@@ -403,7 +407,14 @@ class SolarObservatory extends HTMLElement {
 		const events = new AbortController();
 		const signal = events.signal;
 		const dateInput = this.querySelector<HTMLInputElement>('#solar-time')!;
-		const speedInput = this.querySelector<HTMLSelectElement>('#solar-speed')!;
+		const rewindButton = this.querySelector<HTMLButtonElement>('[data-rewind]')!;
+		const forwardButton = this.querySelector<HTMLButtonElement>('[data-forward]')!;
+		const rewindIcon = rewindButton.querySelector<HTMLElement>('[data-icon]')!;
+		const rewindTier = rewindButton.querySelector<HTMLElement>('[data-tier]')!;
+		const forwardIcon = forwardButton.querySelector<HTMLElement>('[data-icon]')!;
+		const forwardTier = forwardButton.querySelector<HTMLElement>('[data-tier]')!;
+		const nowButton = this.querySelector<HTMLButtonElement>('[data-now]')!;
+		const rateReadout = this.querySelector<HTMLOutputElement>('[data-rate]')!;
 		const error = this.querySelector<HTMLElement>('#time-error')!;
 		const pauseButton = this.querySelector<HTMLButtonElement>('[data-pause]')!;
 		const status = this.querySelector<HTMLElement>('.status')!;
@@ -421,7 +432,7 @@ class SolarObservatory extends HTMLElement {
 		let time = parseTime(dateInput.value) ?? Date.now();
 		let anchor = performance.now();
 		let anchorTime = time;
-		let speed = Number(speedInput.value);
+		let speed = Number(rateReadout.dataset.speed);
 		let paused = pauseButton.getAttribute('aria-pressed') === 'true';
 		let live = status.dataset.mode === 'live';
 		let contextLost = false;
@@ -434,7 +445,7 @@ class SolarObservatory extends HTMLElement {
 
 		const renderFrame = (timestamp: number) => {
 			if (document.hidden || contextLost) { frame = 0; return; }
-			const continuous = (!paused && speed > 1) || scene?.animating();
+			const continuous = (!paused && Math.abs(speed) > 1) || scene?.animating();
 			if (continuous) {
 				const elapsed = timestamp - lastFrame;
 				if (elapsed < frameInterval) {
@@ -442,11 +453,11 @@ class SolarObservatory extends HTMLElement {
 					return;
 				}
 				lastFrame = timestamp - elapsed % frameInterval;
-				if (!paused && speed > 1) tick(false);
+				if (!paused && Math.abs(speed) > 1) tick(false);
 			}
 			scene?.render(timestamp);
 			frame = 0;
-			if ((!paused && speed > 1) || scene?.animating()) requestRender();
+			if ((!paused && Math.abs(speed) > 1) || scene?.animating()) requestRender();
 		};
 		const requestRender = () => {
 			if (!frame && scene && !document.hidden && !contextLost) frame = requestAnimationFrame(renderFrame);
@@ -488,7 +499,16 @@ class SolarObservatory extends HTMLElement {
 		const updateLanguage = () => {
 			const lang = language();
 			scene?.language(lang);
-			for (const option of speedInput.options) option.textContent = option.dataset[lang]!;
+			const rewindName = lang === 'zh' ? '快速倒退' : 'Quick reverse';
+			rewindButton.setAttribute('aria-label', rewindName);
+			rewindButton.title = rewindName;
+			const forwardName = lang === 'zh' ? '快速前进' : 'Quick forward';
+			forwardButton.setAttribute('aria-label', forwardName);
+			forwardButton.title = forwardName;
+			const nowName = lang === 'zh' ? '回到此刻' : 'Back to now';
+			nowButton.setAttribute('aria-label', nowName);
+			nowButton.title = nowName;
+			rateReadout.setAttribute('aria-label', lang === 'zh' ? '播放速度' : 'Playback speed');
 			this.querySelector('canvas')!.setAttribute('aria-label', lang === 'zh' ? '可交互的太阳、地球与月球 3D 视图' : 'Interactive 3D Sun, Earth and Moon');
 			this.querySelector('.viewport')!.setAttribute('aria-label', lang === 'zh' ? '轨道天文台' : 'Orbital observatory');
 			this.querySelector('.time-panel')!.setAttribute('aria-label', lang === 'zh' ? '时间控制' : 'Time controls');
@@ -506,12 +526,30 @@ class SolarObservatory extends HTMLElement {
 			status.dataset.mode = mode;
 			this.querySelectorAll<HTMLElement>('[data-status]').forEach((element) => { element.hidden = element.dataset.status !== mode; });
 			pauseButton.setAttribute('aria-pressed', String(paused));
-			this.querySelectorAll<HTMLElement>('[data-pause-label]').forEach((element) => { element.hidden = paused; });
-			this.querySelectorAll<HTMLElement>('[data-resume-label]').forEach((element) => { element.hidden = !paused; });
-			this.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((button) => {
-				const next = time + Number(button.dataset.step) * DAY_MS;
-				button.disabled = next < MIN_TIME || next > MAX_TIME;
-			});
+			const accelerated = Math.abs(speed) > 1;
+			const pauseName = language() === 'zh'
+				? (accelerated ? '播放' : paused ? '继续' : '暂停')
+				: (accelerated ? 'Play' : paused ? 'Resume' : 'Pause');
+			pauseButton.setAttribute('aria-label', pauseName);
+			pauseButton.title = pauseName;
+			const playIcon = paused || accelerated;
+			this.querySelectorAll<HTMLElement>('[data-pause-label]').forEach((element) => { element.hidden = playIcon; });
+			this.querySelectorAll<HTMLElement>('[data-resume-label]').forEach((element) => { element.hidden = !playIcon; });
+			const engaged = !paused && accelerated;
+			const reverseEngaged = engaged && speed < 0;
+			const forwardEngaged = engaged && speed > 0;
+			rewindButton.setAttribute('aria-pressed', String(reverseEngaged));
+			forwardButton.setAttribute('aria-pressed', String(forwardEngaged));
+			const tierLabel = RATE_LABELS[RATES.indexOf(Math.abs(speed))];
+			rewindIcon.hidden = reverseEngaged;
+			rewindTier.hidden = !reverseEngaged;
+			if (reverseEngaged && rewindTier.textContent !== tierLabel) rewindTier.textContent = tierLabel;
+			forwardIcon.hidden = forwardEngaged;
+			forwardTier.hidden = !forwardEngaged;
+			if (forwardEngaged && forwardTier.textContent !== tierLabel) forwardTier.textContent = tierLabel;
+			rateReadout.dataset.speed = String(speed);
+			const rateLabel = (speed < 0 ? '−' : '') + RATE_LABELS[RATES.indexOf(Math.abs(speed))];
+			if (rateReadout.textContent !== rateLabel) rateReadout.textContent = rateLabel;
 			updateReadouts();
 		};
 		const update = (refreshControls = true) => {
@@ -524,6 +562,7 @@ class SolarObservatory extends HTMLElement {
 			if (paused || document.hidden) return;
 			time = live ? Date.now() : anchorTime + (performance.now() - anchor) * speed;
 			if (time >= MAX_TIME) { time = MAX_TIME; paused = true; live = false; refreshControls = true; }
+			else if (time <= MIN_TIME) { time = MIN_TIME; paused = true; live = false; refreshControls = true; }
 			update(refreshControls);
 		};
 		const clearError = () => {
@@ -548,37 +587,37 @@ class SolarObservatory extends HTMLElement {
 		}, { signal });
 		const togglePause = () => {
 			tick();
-			paused = !paused;
+			if (Math.abs(speed) > 1) { speed = 1; paused = false; }
+			else paused = !paused;
 			live = false;
 			reanchor();
 			update();
 		};
 		pauseButton.addEventListener('click', togglePause, { signal });
-		this.querySelector('[data-now]')!.addEventListener('click', () => {
+		nowButton.addEventListener('click', () => {
 			clearError();
 			time = Date.now();
 			paused = false;
 			live = true;
 			speed = 1;
-			speedInput.value = '1';
 			reanchor();
 			update();
 		}, { signal });
-		this.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((button) => button.addEventListener('click', () => {
+		// Tapping the engaged direction steps up a tier and holds at the top tier.
+		const setTransport = (direction: -1 | 1) => {
 			clearError();
-			time = THREE.MathUtils.clamp(time + Number(button.dataset.step) * DAY_MS, MIN_TIME, MAX_TIME);
-			paused = true;
-			live = false;
-			reanchor();
-			update();
-		}, { signal }));
-		speedInput.addEventListener('change', () => {
 			tick();
-			speed = Number(speedInput.value);
 			live = false;
+			const index = TIERS.indexOf(Math.abs(speed));
+			const engaged = index >= 0 && Math.sign(speed) === direction;
+			if (engaged && !paused) speed = direction * TIERS[Math.min(index + 1, TIERS.length - 1)];
+			else if (!engaged) speed = direction * TIERS[0];
+			paused = false;
 			reanchor();
 			update();
-		}, { signal });
+		};
+		rewindButton.addEventListener('click', () => setTransport(-1), { signal });
+		forwardButton.addEventListener('click', () => setTransport(1), { signal });
 		const setView = (value: View) => {
 			view = value;
 			labelsInput.checked = labelVisibility[view];
@@ -682,7 +721,7 @@ class SolarObservatory extends HTMLElement {
 		languageObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-site-lang'] });
 		const timer = window.setInterval(() => {
 			if (paused || document.hidden) return;
-			if (scene && speed > 1) updateControls();
+			if (scene && Math.abs(speed) > 1) updateControls();
 			else tick();
 		}, 1000);
 		document.addEventListener('visibilitychange', () => {

@@ -14,8 +14,8 @@ const text = {
 	touchHint: ['Tap a body to focus · Swipe sideways to orbit · Two fingers to tilt and zoom', '点击天体切换视角 · 单指横滑旋转 · 双指俯仰与缩放'],
 	timeControls: ['Time controls', '时间控制'], legendControls: ['Layers & guides', '图例与说明'],
 	time: ['Date & time (UTC)', '日期与时间（UTC）'], now: ['Back to now', '回到此刻'],
-	back: ['−1 day', '−1 天'], forward: ['+1 day', '+1 天'], pause: ['Pause', '暂停'], resume: ['Resume', '继续'],
-	speed: ['Time speed', '时间速度'], real: ['Real time', '实时'], hour: ['1 hour / second', '每秒 1 小时'], day: ['1 day / second', '每秒 1 天'],
+	rewind: ['Quick reverse', '快速倒退'], fastForward: ['Quick forward', '快速前进'], pause: ['Pause', '暂停'], resume: ['Resume', '继续'],
+	rate: ['Playback speed', '播放速度'],
 	orbits: ['Orbit paths', '轨道线'], labels: ['Body labels', '天体标签'],
 	axis: ['Rotation axis', '自转轴'], equator: ['Equator', '赤道'],
 	coordinates: ['Ecliptic axes', '黄道坐标轴'],
@@ -88,26 +88,19 @@ const text = {
 
 				<section class="control-panel time-panel" aria-label="Time controls">
 					<h2>{text.timeControls.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</h2>
-					<div class="time-fields">
-						<div class="date-field">
-							<label for="solar-time">{text.time.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
-							<input id="solar-time" type="datetime-local" min="1900-01-01T00:00" max="2100-12-31T23:59:59" step="1" required />
-						</div>
-						<div class="speed-field">
-							<label for="solar-speed">{text.speed.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
-							<select id="solar-speed">
-								{[1, 3600, 86400].map((speed, index) => <option value={speed} data-en={text[(['real', 'hour', 'day'] as const)[index]][0]} data-zh={text[(['real', 'hour', 'day'] as const)[index]][1]}>{text[(['real', 'hour', 'day'] as const)[index]][0]}</option>)}
-							</select>
-						</div>
+					<div class="date-field">
+						<label for="solar-time">{text.time.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+						<input id="solar-time" type="datetime-local" min="1900-01-01T00:00" max="2100-12-31T23:59:59" step="1" required />
 					</div>
-					<div class="time-buttons">
-						<button type="button" data-step="-1">{text.back.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
-						<button type="button" data-pause aria-pressed="false">
-							<span data-pause-label>{text.pause.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>
-							<span data-resume-label hidden>{text.resume.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</span>
+					<div class="transport">
+						<button type="button" data-rewind aria-pressed="false" aria-label="Quick reverse" title="Quick reverse"><span data-icon aria-hidden="true">«</span><span data-tier aria-hidden="true" hidden></span></button>
+						<button type="button" data-pause aria-pressed="false" aria-label="Pause" title="Pause">
+							<span data-pause-label aria-hidden="true">❚❚</span>
+							<span data-resume-label aria-hidden="true" hidden>▶</span>
 						</button>
-						<button type="button" data-step="1">{text.forward.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
-						<button type="button" class="now-button" data-now>{text.now.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</button>
+						<button type="button" data-forward aria-pressed="false" aria-label="Quick forward" title="Quick forward"><span data-icon aria-hidden="true">»</span><span data-tier aria-hidden="true" hidden></span></button>
+						<button type="button" class="now-button" data-now aria-label="Back to now" title="Back to now"><span aria-hidden="true">↺</span></button>
+						<output class="sr-only" data-rate data-speed="1" aria-label="Playback speed">1×</output>
 					</div>
 					<p id="time-error" role="alert" hidden>{text.range.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
 				</section>
@@ -193,11 +186,11 @@ const text = {
 	.status[data-mode="paused"] i { background: #f0be80; }
 	.status[data-mode="simulation"] i { background: #bba8e5; }
 	.view-buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-	button, select, input[type="datetime-local"] { font: inherit; font-size: 0.875rem; border: 2px solid var(--line); border-radius: 6px; padding: 0.45rem 0.65rem; background: var(--paper-3); color: rgb(var(--black)); }
+	button, input[type="datetime-local"] { font: inherit; font-size: 0.875rem; border: 2px solid var(--line); border-radius: 6px; padding: 0.45rem 0.65rem; background: var(--paper-3); color: rgb(var(--black)); }
 	button { cursor: pointer; box-shadow: 2px 2px 0 var(--shadow); min-height: 40px; }
 	button:hover { background: var(--surface); }
 	button:disabled { opacity: 0.5; cursor: default; }
-	button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+	button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 	.viewport button { color: #f3e3d3; background: #272132; border-color: #7f6a9c; box-shadow: none; pointer-events: auto; }
 	.viewport button:hover, .viewport button[aria-pressed="true"] { color: #171522; background: #f0be80; border-color: #f0be80; }
 	.viewport button:focus-visible { outline-color: #f0be80; }
@@ -211,15 +204,18 @@ const text = {
 	.scene-bottom button { flex-shrink: 0; }
 	.control-panel { margin-top: 1.25rem; padding: 1.2rem; background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius); box-shadow: 4px 4px 0 var(--shadow); }
 	.control-panel h2 { font-size: 1.05rem; margin: 0 0 1rem; }
-	.time-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 220px); gap: 1rem; }
-	.date-field, .speed-field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
-	.date-field label, .speed-field label { font-size: 0.8rem; }
-	input[type="datetime-local"], .speed-field select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 42px; }
+	.date-field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+	.date-field label { font-size: 0.8rem; }
+	input[type="datetime-local"] { box-sizing: border-box; width: 100%; min-width: 0; min-height: 42px; }
 	/* iOS Safari sizes date inputs as content-box despite border-box, adding padding and border on top of width: 100%. */
 	@supports (-webkit-touch-callout: none) {
 		input[type="datetime-local"] { width: calc(100% - 1.3rem - 4px); }
 	}
-	.time-buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-top: 1rem; }
+	.transport { display: flex; align-items: stretch; gap: 0.5rem; margin-top: 1rem; }
+	.transport button { flex: 1; min-width: 0; font-size: 1rem; }
+	.transport button[data-rewind][aria-pressed="true"], .transport button[data-forward][aria-pressed="true"] { background: var(--accent); color: var(--page-bg); border-color: var(--accent); }
+	.transport button[data-rewind][aria-pressed="true"]:hover, .transport button[data-forward][aria-pressed="true"]:hover { background: var(--accent-dark); }
+	.transport [data-tier] { font: 0.8rem monospace; }
 	.now-button { background: var(--accent); color: var(--page-bg); border-color: var(--accent); }
 	.now-button:hover { background: var(--accent-dark); }
 	.layer-controls, .guide-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem 1rem; font-size: 0.8rem; }
@@ -261,8 +257,7 @@ const text = {
 		.scene-bottom p { max-width: none; flex-basis: 100%; }
 		.scene-actions { margin-left: auto; }
 		.control-panel { padding: 0.85rem; }
-		.time-fields, .guide-groups { grid-template-columns: 1fr; }
-		.time-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.guide-groups { grid-template-columns: 1fr; }
 		.guide-group + .guide-group { border-top: 1px solid var(--line); padding-top: 1rem; }
 		.readouts { grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 		.readout { padding: 0.8rem; }

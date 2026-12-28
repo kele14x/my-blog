@@ -143,13 +143,13 @@ test('fullscreen time follows real time and accelerated playback', async ({ page
 	const input = page.getByLabel('Date & time (UTC)');
 	await input.fill(date.toISOString().slice(0, 19));
 	await input.press('Tab');
-	await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption('86400');
-	await page.getByRole('button', { name: 'Resume', exact: true }).click();
+	for (let step = 0; step < 2; step++) await page.getByRole('button', { name: 'Quick forward', exact: true }).click();
 	await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
 	await expect(time).toBeVisible();
 	const accelerated = Date.parse((await time.getAttribute('datetime'))!);
 	await expect.poll(async () => Date.parse((await time.getAttribute('datetime'))!)).toBeGreaterThan(accelerated + 3_600_000);
 	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Play', exact: true }).click();
 	await page.getByRole('button', { name: 'Pause', exact: true }).click();
 	const paused = await time.getAttribute('datetime');
 	await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
@@ -416,7 +416,7 @@ test.describe('adaptive render loop', () => {
 		const resumedFrames = await page.evaluate(() => (window as FrameWindow).observatoryFrames.length);
 		expect(resumedFrames).toBeGreaterThanOrEqual(1);
 		expect(resumedFrames).toBeLessThanOrEqual(2);
-		await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption('3600');
+		await page.getByRole('button', { name: 'Quick forward', exact: true }).click();
 		await page.evaluate(() => { (window as FrameWindow).observatoryFrames = []; });
 		await activity.evaluate((counts) => { counts.readouts = 0; });
 		await page.clock.runFor(1000);
@@ -438,14 +438,14 @@ test.describe('adaptive render loop', () => {
 		await page.clock.runFor(1000);
 		expect(await page.evaluate(() => (window as FrameWindow).observatoryFrames.length)).toBeGreaterThanOrEqual(28);
 
-		await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption('1');
+		await page.locator('[data-pause]').click();
 		await page.clock.runFor(1100);
 		await page.evaluate(() => { (window as FrameWindow).observatoryFrames = []; });
 		await activity.evaluate((counts) => { counts.readouts = 0; });
 		await page.clock.runFor(3000);
 		expect(await page.evaluate(() => (window as FrameWindow).observatoryFrames.length)).toBe(3);
 		expect(await activity.evaluate((counts) => counts.readouts)).toBe(3);
-		await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption('86400');
+		for (let step = 0; step < 2; step++) await page.getByRole('button', { name: 'Quick forward', exact: true }).click();
 		await page.evaluate(() => { (window as FrameWindow).observatoryFrames = []; });
 		await activity.evaluate((counts) => { counts.readouts = 0; });
 		await page.clock.runFor(1000);
@@ -456,12 +456,12 @@ test.describe('adaptive render loop', () => {
 
 		await page.getByLabel('Date & time (UTC)').fill('2100-12-31T23:59:58');
 		await page.getByLabel('Date & time (UTC)').press('Tab');
-		await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption('86400');
-		await page.getByRole('button', { name: 'Resume', exact: true }).click();
+		await page.getByRole('button', { name: 'Quick forward', exact: true }).click();
 		await page.clock.runFor(100);
 		await expect(page.locator('.status')).toHaveAttribute('data-mode', 'paused');
 		await expect(page.getByLabel('Date & time (UTC)')).toHaveValue('2100-12-31T23:59:59');
-		await expect(page.getByRole('button', { name: '+1 day', exact: true })).toBeDisabled();
+		await expect(page.locator('[data-rate]')).toHaveText('1d/s');
+		await expect(page.getByRole('button', { name: 'Quick forward', exact: true })).toHaveAttribute('aria-pressed', 'false');
 		await page.getByRole('button', { name: 'Back to now', exact: true }).click();
 		await page.clock.runFor(100);
 		await page.evaluate(() => {
@@ -479,8 +479,8 @@ test.describe('adaptive render loop', () => {
 			await page.getByRole('button', { name: view, exact: true }).click();
 			await page.locator('canvas').scrollIntoViewIfNeeded();
 			await page.addStyleTag({ content: '.lofi-grain, .lofi-vignette { visibility: hidden !important; }' });
-			for (const speed of ['1', '86400']) {
-				await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption(speed);
+			for (const [index, speed] of ['1', '86400'].entries()) {
+				if (index) for (let step = 0; step < 2; step++) await page.getByRole('button', { name: 'Quick forward', exact: true }).click();
 				const before = await page.locator('canvas').screenshot();
 				const fps = await page.evaluate((duration) => new Promise<number>((resolve) => {
 					const start = performance.now();
@@ -640,7 +640,8 @@ for (const width of [1280, 390]) {
 		expect((await canvas.screenshot({ scale: 'css' })).equals(withoutLabels)).toBe(true);
 		await labels.check();
 		await page.getByRole('button', { name: 'Reset view', exact: true }).click();
-		await page.getByRole('button', { name: '+1 day', exact: true }).click();
+		await page.locator('#solar-time').fill('2024-04-09T18:21:00');
+		await page.locator('#solar-time').dispatchEvent('change');
 		await expect(labels).toBeChecked();
 		await earth.click();
 		await expect(labels).toBeChecked();
@@ -726,7 +727,8 @@ for (const { view, width } of (['system', 'earth'] as const).flatMap((view) => [
 		const reset = await sharp(await canvas.screenshot()).extract(interior).removeAlpha().raw().toBuffer();
 		expect(reset.equals(await sharp(withAxes).extract(interior).removeAlpha().raw().toBuffer())).toBe(true);
 		await expect(coordinates).toBeChecked();
-		await page.getByRole('button', { name: '+1 day', exact: true }).click();
+		await page.locator('#solar-time').fill('2024-04-09T18:21:00');
+		await page.locator('#solar-time').dispatchEvent('change');
 		await expect(coordinates).toBeChecked();
 		await canvas.screenshot({ path: `test-results/solar-sprites-${view}-${width}.png`, scale: 'css' });
 	});
@@ -844,7 +846,8 @@ test('Earth’s rotation axis and equator render and toggle independently', asyn
 	expect(axisOnly.equals(neither)).toBe(false);
 	await equator.check();
 	expect((await canvas.screenshot()).equals(both)).toBe(true);
-	await page.getByRole('button', { name: '+1 day', exact: true }).click();
+	await page.locator('#solar-time').fill('2024-04-09T18:21:00');
+	await page.locator('#solar-time').dispatchEvent('change');
 	await page.getByRole('button', { name: 'Reset view', exact: true }).click();
 	await expect(axis).toBeChecked();
 	await expect(equator).toBeChecked();
@@ -873,7 +876,8 @@ test('Sprite textures use high resolution and update body names only when langua
 		expect(draw.width).toBeGreaterThanOrEqual(4 * 30);
 		expect(draw.font).toBe('13px monospace');
 	}
-	await page.getByRole('button', { name: '+1 day', exact: true }).click();
+	await page.locator('#solar-time').fill('2024-04-09T18:21:00');
+	await page.locator('#solar-time').dispatchEvent('change');
 	expect(await page.evaluate(() => (window as InstrumentedWindow).labelTextureDraws.length)).toBe(9);
 	await page.getByRole('button', { name: 'Settings', exact: true }).click();
 	await page.getByRole('radio', { name: '中文', exact: true }).click();
@@ -881,69 +885,119 @@ test('Sprite textures use high resolution and update body names only when langua
 	const chinese = await page.evaluate(() => (window as InstrumentedWindow).labelTextureDraws.slice(9));
 	expect(chinese.map(({ text }) => text)).toEqual(['太阳', '地球', '月球']);
 	for (const draw of chinese) expect(draw.height).toBe(96);
-	await page.getByRole('button', { name: '+1 天', exact: true }).click();
+	await page.locator('#solar-time').fill('2024-04-10T18:21:00');
+	await page.locator('#solar-time').dispatchEvent('change');
 	expect(await page.evaluate(() => (window as InstrumentedWindow).labelTextureDraws.length)).toBe(12);
 	await page.getByRole('button', { name: '地月视图', exact: true }).click();
 	await page.getByRole('img').screenshot({ path: 'test-results/solar-sprites-chinese.png', scale: 'css' });
 });
 
-test('the time-speed menu stays stable during live updates', async ({ page }) => {
+test('the rate readout stays stable during live updates', async ({ page }) => {
 	await page.goto(route);
 	await expect(page.locator('solar-observatory')).toHaveAttribute('data-rendering', 'ready');
 	const activity = await page.evaluateHandle(() => {
-		const counts = { updates: 0, optionMutations: 0 };
+		const counts = { updates: 0, rateMutations: 0 };
 		new MutationObserver(() => { counts.updates++; }).observe(document.querySelector('[data-sun-distance]')!, { childList: true });
-		new MutationObserver((records) => { counts.optionMutations += records.length; }).observe(document.querySelector('#solar-speed')!, { childList: true, subtree: true, characterData: true });
+		new MutationObserver((records) => { counts.rateMutations += records.length; }).observe(document.querySelector('[data-rate]')!, { childList: true, subtree: true, characterData: true });
 		return counts;
 	});
-	const speed = page.getByRole('combobox', { name: 'Time speed', exact: true });
-	await speed.click();
+	const rate = page.locator('[data-rate]');
+	await expect(rate).toHaveText('1×');
 	await expect.poll(() => activity.evaluate((counts) => counts.updates)).toBeGreaterThanOrEqual(2);
-	expect(await activity.evaluate((counts) => counts.optionMutations)).toBe(0);
-	await page.keyboard.press('Escape');
-	await expect(speed).toHaveValue('1');
-	await speed.selectOption('3600');
-	await expect(speed).toHaveValue('3600');
+	expect(await activity.evaluate((counts) => counts.rateMutations)).toBe(0);
+	await page.getByRole('button', { name: 'Quick forward', exact: true }).click();
+	await expect(rate).toHaveText('1h/s');
 	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'simulation');
-	await page.getByRole('button', { name: 'Pause', exact: true }).click();
+	await page.getByRole('button', { name: 'Play', exact: true }).click();
 	await page.getByRole('button', { name: 'Settings', exact: true }).click();
 	await page.getByRole('radio', { name: '中文', exact: true }).click();
 	await page.keyboard.press('Escape');
-	const translatedSpeed = page.getByRole('combobox', { name: '时间速度', exact: true });
-	await expect(translatedSpeed).toHaveValue('3600');
-	await expect(translatedSpeed.locator('option').nth(1)).toHaveText('每秒 1 小时');
-	await translatedSpeed.selectOption('86400');
-	await page.getByRole('button', { name: '继续', exact: true }).click();
+	await expect(rate).toHaveText('1×');
+	await expect(rate).toHaveAttribute('aria-label', '播放速度');
+	await expect(page.getByRole('button', { name: '快速倒退', exact: true })).toBeVisible();
+	await page.getByRole('button', { name: '快速前进', exact: true }).click();
 	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'simulation');
+	await expect(rate).toHaveText('1h/s');
 	await page.getByRole('button', { name: '回到此刻', exact: true }).click();
-	await expect(translatedSpeed).toHaveValue('1');
+	await expect(rate).toHaveText('1×');
 	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'live');
 });
 
-test('UTC time travel, stepping, playback, pause and returning to now work', async ({ page }) => {
+test('UTC time travel, transport playback, pause and returning to now work', async ({ page }) => {
 	await page.goto(route);
 	const input = page.getByLabel('Date & time (UTC)');
+	const rate = page.locator('[data-rate]');
+	const pause = page.locator('[data-pause]');
+	const rewind = page.getByRole('button', { name: 'Quick reverse', exact: true });
+	const forward = page.getByRole('button', { name: 'Quick forward', exact: true });
 	await input.fill('2024-04-08T18:21:00');
 	await input.press('Tab');
 	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'paused');
 	await expect(page.locator('[data-phase]')).toHaveText('New Moon');
 	await expect(page.locator('[data-illumination]')).toHaveText('0.0%');
-	await page.getByRole('button', { name: '+1 day', exact: true }).click();
-	await expect(input).toHaveValue('2024-04-09T18:21');
-	await page.getByRole('button', { name: '−1 day', exact: true }).click();
-	await expect(input).toHaveValue('2024-04-08T18:21');
-	await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption('86400');
-	await page.getByRole('button', { name: 'Resume', exact: true }).click();
+	await expect(rate).toHaveText('1×');
+	await forward.click();
 	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'simulation');
+	await expect(rate).toHaveText('1h/s');
+	await expect(forward.locator('[data-tier]')).toBeVisible();
+	await expect(forward.locator('[data-tier]')).toHaveText('1h/s');
+	await expect(forward.locator('[data-icon]')).toBeHidden();
+	await expect(forward).toHaveAttribute('aria-pressed', 'true');
+	await expect(rewind).toHaveAttribute('aria-pressed', 'false');
 	await expect.poll(async () => Date.parse(`${await input.inputValue()}Z`)).toBeGreaterThan(Date.UTC(2024, 3, 8, 18, 21));
-	await page.getByRole('button', { name: 'Pause', exact: true }).click();
+	await forward.click();
+	await expect(rate).toHaveText('1d/s');
+	await forward.click();
+	await expect(rate).toHaveText('1d/s');
+	await expect(forward).toHaveAttribute('aria-pressed', 'true');
+	await pause.click();
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'simulation');
+	await expect(rate).toHaveText('1×');
+	await expect(pause).toHaveAccessibleName('Pause');
+	await expect(forward.locator('[data-icon]')).toBeVisible();
+	await expect(forward.locator('[data-tier]')).toBeHidden();
+	await expect(forward).toHaveAttribute('aria-pressed', 'false');
+	await rewind.click();
+	await expect(rate).toHaveText('−1h/s');
+	await expect(rewind.locator('[data-tier]')).toBeVisible();
+	await expect(rewind.locator('[data-tier]')).toHaveText('1h/s');
+	await expect(rewind).toHaveAttribute('aria-pressed', 'true');
+	const reversing = Date.parse(`${await input.inputValue()}Z`);
+	await expect.poll(async () => Date.parse(`${await input.inputValue()}Z`)).toBeLessThan(reversing);
+	await rewind.click();
+	await expect(rate).toHaveText('−1d/s');
+	await rewind.click();
+	await expect(rate).toHaveText('−1d/s');
+	await pause.click();
+	await expect(rate).toHaveText('1×');
+	await pause.click();
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'paused');
+	await expect(pause).toHaveAccessibleName('Resume');
 	const paused = await input.inputValue();
 	await page.getByRole('button', { name: 'Reset view' }).click();
 	await expect(input).toHaveValue(paused);
-	await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+	await pause.click();
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'simulation');
+	await expect(rate).toHaveText('1×');
+	await pause.click();
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'paused');
+	await rewind.click();
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'simulation');
+	await expect(rate).toHaveText('−1h/s');
+	await input.fill(paused);
+	await input.dispatchEvent('change');
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'paused');
+	await expect(rate).toHaveText('−1h/s');
+	await rewind.click();
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'simulation');
+	await expect(rate).toHaveText('−1h/s');
+	await forward.click();
+	await expect(rate).toHaveText('1h/s');
 	await page.getByRole('button', { name: 'Back to now' }).click();
 	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'live');
-	await expect(page.getByRole('combobox', { name: 'Time speed', exact: true })).toHaveValue('1');
+	await expect(rate).toHaveText('1×');
+	await expect(rewind).toHaveAttribute('aria-pressed', 'false');
+	await expect(forward).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('date limits and invalid dates are handled without breaking the viewer', async ({ page }) => {
@@ -957,12 +1011,12 @@ test('date limits and invalid dates are handled without breaking the viewer', as
 	await expect(page.getByRole('alert')).toBeHidden();
 	await input.fill('1900-01-01T00:00');
 	await input.press('Tab');
-	await expect(page.getByRole('button', { name: '−1 day', exact: true })).toBeDisabled();
+	await page.getByRole('button', { name: 'Quick reverse', exact: true }).click();
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'paused');
+	await expect(input).toHaveValue('1900-01-01T00:00');
 	await input.fill('2100-12-31T23:59:59');
 	await input.press('Tab');
-	await expect(page.getByRole('button', { name: '+1 day', exact: true })).toBeDisabled();
-	await page.getByRole('combobox', { name: 'Time speed', exact: true }).selectOption('86400');
-	await page.getByRole('button', { name: 'Resume', exact: true }).click();
+	await page.getByRole('button', { name: 'Quick forward', exact: true }).click();
 	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'paused');
 	await expect(input).toHaveValue('2100-12-31T23:59:59');
 });
@@ -977,6 +1031,7 @@ for (const width of [1280, 320, 390]) {
 		await expect(timePanel.getByRole('heading', { name: 'Time controls', level: 2, exact: true })).toBeVisible();
 		await expect(legendPanel.getByRole('heading', { name: 'Layers & guides', level: 2, exact: true })).toBeVisible();
 		await expect(timePanel.getByRole('checkbox')).toHaveCount(0);
+		await expect(timePanel.getByRole('combobox')).toHaveCount(0);
 		await expect(timePanel.getByRole('button')).toHaveCount(4);
 		await expect(legendPanel.getByRole('checkbox')).toHaveCount(5);
 		await expect(legendPanel.getByRole('combobox')).toHaveCount(0);
@@ -997,41 +1052,42 @@ for (const width of [1280, 320, 390]) {
 		const coordinates = legendPanel.locator('.guide-group').filter({ has: page.locator('[data-coordinates]') });
 		await expect(coordinates.locator('#ecliptic-note')).toContainText('vernal equinox');
 		const dateBounds = (await timePanel.locator('.date-field').boundingBox())!;
-		const speedBounds = (await timePanel.locator('.speed-field').boundingBox())!;
+		const transportBounds = (await timePanel.locator('.transport').boundingBox())!;
 		const earthBounds = (await earthGuides.boundingBox())!;
 		const coordinateBounds = (await coordinates.boundingBox())!;
+		expect(transportBounds.y).toBeGreaterThanOrEqual(dateBounds.y + dateBounds.height);
 		if (width > 600) {
-			expect(Math.abs(dateBounds.y - speedBounds.y)).toBeLessThan(1);
-			expect(speedBounds.x).toBeGreaterThanOrEqual(dateBounds.x + dateBounds.width);
 			expect(Math.abs(earthBounds.y - coordinateBounds.y)).toBeLessThan(1);
 			expect(coordinateBounds.x).toBeGreaterThanOrEqual(earthBounds.x + earthBounds.width);
 		} else {
-			expect(speedBounds.y).toBeGreaterThanOrEqual(dateBounds.y + dateBounds.height);
 			expect(coordinateBounds.y).toBeGreaterThanOrEqual(earthBounds.y + earthBounds.height);
-			const back = (await timePanel.locator('[data-step="-1"]').boundingBox())!;
-			const pause = (await timePanel.locator('[data-pause]').boundingBox())!;
-			const forward = (await timePanel.locator('[data-step="1"]').boundingBox())!;
-			expect(Math.abs(back.y - pause.y)).toBeLessThan(1);
-			expect(forward.y).toBeGreaterThanOrEqual(back.y + back.height);
 		}
+		const rewind = (await timePanel.locator('[data-rewind]').boundingBox())!;
+		const pause = (await timePanel.locator('[data-pause]').boundingBox())!;
+		const forward = (await timePanel.locator('[data-forward]').boundingBox())!;
+		const now = (await timePanel.locator('[data-now]').boundingBox())!;
+		for (const box of [pause, forward, now]) expect(Math.abs(box.y - rewind.y)).toBeLessThan(1);
+		expect(pause.x).toBeGreaterThanOrEqual(rewind.x + rewind.width);
+		expect(forward.x).toBeGreaterThanOrEqual(pause.x + pause.width);
+		expect(now.x).toBeGreaterThanOrEqual(forward.x + forward.width);
 		const timeBounds = (await timePanel.boundingBox())!;
 		const legendBounds = (await legendPanel.boundingBox())!;
 		expect(legendBounds.y).toBeGreaterThanOrEqual(timeBounds.y + timeBounds.height);
 		await timePanel.getByRole('button', { name: 'Pause', exact: true }).click();
-		const speed = timePanel.getByRole('combobox', { name: 'Time speed', exact: true });
-		await speed.selectOption('3600');
-		await expect(speed).toHaveValue('3600');
-		await speed.focus();
-		for (const selector of ['[data-step="-1"]', '[data-pause]', '[data-step="1"]', '[data-now]']) {
+		await timePanel.getByRole('button', { name: 'Quick forward', exact: true }).click();
+		await expect(timePanel.locator('[data-rate]')).toHaveText('1h/s');
+		await timePanel.locator('[data-rewind]').focus();
+		for (const selector of ['[data-pause]', '[data-forward]', '[data-now]']) {
 			await page.keyboard.press('Tab');
 			await expect(timePanel.locator(selector)).toBeFocused();
 		}
 		await page.keyboard.press('Tab');
 		await expect(legendPanel.locator('[data-orbits]')).toBeFocused();
 		const before = await timePanel.locator('#solar-time').inputValue();
-		await timePanel.getByRole('button', { name: '+1 day', exact: true }).click();
-		const after = await timePanel.locator('#solar-time').inputValue();
-		expect(Date.parse(`${after}Z`) - Date.parse(`${before}Z`)).toBe(86_400_000);
+		const after = new Date(Date.parse(`${before}Z`) + 86_400_000).toISOString().slice(0, 19);
+		await timePanel.locator('#solar-time').fill(after);
+		await timePanel.locator('#solar-time').dispatchEvent('change');
+		expect(Date.parse(`${await timePanel.locator('#solar-time').inputValue()}Z`) - Date.parse(`${before}Z`)).toBe(86_400_000);
 		await legendPanel.getByRole('checkbox', { name: 'Ecliptic axes', exact: true }).uncheck();
 		await expect(coordinates.locator('#ecliptic-note')).toBeVisible();
 		await expect(legendPanel.getByRole('checkbox', { name: 'Body labels', exact: true })).not.toBeChecked();
@@ -1055,14 +1111,17 @@ for (const width of [320, 390]) {
 		const timePanel = page.getByRole('region', { name: '时间控制', exact: true });
 		const legendPanel = page.getByRole('region', { name: '图例与说明', exact: true });
 		await expect(timePanel.getByRole('heading', { name: '时间控制', level: 2, exact: true })).toBeVisible();
-		await expect(timePanel.getByRole('combobox', { name: '时间速度', exact: true })).toBeVisible();
+		await expect(timePanel.getByRole('button', { name: '快速倒退', exact: true })).toBeVisible();
+		await expect(timePanel.getByRole('button', { name: '快速前进', exact: true })).toBeVisible();
+		await expect(timePanel.getByRole('button', { name: '回到此刻', exact: true })).toBeVisible();
 		await expect(timePanel.getByRole('checkbox')).toHaveCount(0);
 		await expect(legendPanel.getByRole('heading', { name: '图例与说明', level: 2, exact: true })).toBeVisible();
 		await expect(legendPanel.getByRole('checkbox')).toHaveCount(5);
 		await expect(legendPanel.locator('h2 + p.scale-note')).toContainText('真实位置，可读比例。');
 		await expect(legendPanel.getByRole('heading', { name: '真实位置，可读比例。', exact: true })).toHaveCount(0);
 		await expect(legendPanel.locator('.scale-note')).not.toContainText(/本页面用于科普|不用于|也不代表/);
-		await expect(page.locator('#solar-speed option').first()).toHaveText('实时');
+		await expect(page.locator('[data-rate]')).toHaveText('1×');
+		await expect(page.locator('[data-rate]')).toHaveAttribute('aria-label', '播放速度');
 		await expect(page.locator('[data-phase]')).not.toHaveText('—');
 		await expect(page.getByRole('img')).toHaveAccessibleName('可交互的太阳、地球与月球 3D 视图');
 		await page.getByRole('button', { name: '地月视图', exact: true }).click();
@@ -1112,6 +1171,7 @@ test('astronomical readouts and time controls remain available without WebGL', a
 	await expect(page.locator('.body-labels, .ecliptic-labels, [data-body], [data-coordinate-axis]')).toHaveCount(0);
 	await expect(page.getByRole('checkbox', { name: 'Body labels', exact: true })).toBeDisabled();
 	await expect(page.locator('[data-moon-distance]')).toHaveText(/[0-9]/);
-	await page.getByRole('button', { name: '+1 day', exact: true }).click();
+	await page.locator('#solar-time').fill('2024-04-08T18:21:00');
+	await page.locator('#solar-time').dispatchEvent('change');
 	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'paused');
 });

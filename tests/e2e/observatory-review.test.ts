@@ -242,7 +242,7 @@ test.describe('smooth camera motion', () => {
 		await page.evaluate(() => { (window as MotionWindow).motion.frames = []; });
 		await page.clock.runFor(1000);
 		expect(await page.evaluate(() => (window as MotionWindow).motion.frames.length)).toBe(1);
-		await page.locator('#solar-speed').selectOption('86400');
+		for (let step = 0; step < 2; step++) await page.locator('[data-forward]').click();
 		await page.locator('[data-view="moon"]').click();
 		await activity.evaluate((counts) => { counts.readouts = 0; });
 		await page.evaluate(() => { (window as MotionWindow).motion.frames = []; });
@@ -351,7 +351,8 @@ test.describe('smooth camera motion', () => {
 		const host = page.locator('.canvas-host');
 		await page.locator('[data-view="moon"]').click();
 		await page.clock.runFor(100);
-		await page.locator('[data-step="1"]').click();
+		await page.locator('#solar-time').fill('2024-04-09T18:21:00');
+		await page.locator('#solar-time').dispatchEvent('change');
 		await page.clock.runFor(400);
 		expect((await cameraPosition(page)).distanceTo(await resetPosition(page, 'moon'))).toBeLessThan(0.001);
 		await page.locator('[data-view="earth"]').click();
@@ -594,10 +595,10 @@ test('Moon view remains centered during time travel and accelerated playback', a
 		return camera.sub(moon.position).distanceTo(offset);
 	};
 	await expect.poll(cameraOffset).toBeLessThan(0.001);
-	await page.locator('[data-step="1"]').click();
+	await page.locator('#solar-time').fill('2024-04-09T18:21:00');
+	await page.locator('#solar-time').dispatchEvent('change');
 	await expect.poll(cameraOffset).toBeLessThan(0.001);
-	await page.locator('#solar-speed').selectOption('86400');
-	await page.locator('[data-pause]').click();
+	for (let step = 0; step < 2; step++) await page.locator('[data-forward]').click();
 	await expect.poll(async () => Date.parse((await page.locator('[data-fullscreen-time]').getAttribute('datetime'))!)).toBeGreaterThan(Date.parse(isoDate) + 2 * 86_400_000);
 	await page.locator('[data-pause]').click();
 	await expect.poll(cameraOffset).toBeLessThan(0.001);
@@ -666,21 +667,22 @@ test('paused rotation and zoom survive native fullscreen and ordinary resizing',
 for (const lang of ['en', 'zh'] as const) {
 	test(`fullscreen playback and regular controls stay synchronized in ${lang}`, async ({ page }) => {
 		await open(page);
-		await page.locator('#solar-speed').selectOption('86400');
 		await language(page, lang);
 		const pause = page.locator('[data-pause]');
 		const canvas = page.locator('solar-observatory canvas');
 		const time = page.locator('[data-fullscreen-time]');
 		await expect(time).toBeHidden();
+		for (let step = 0; step < 2; step++) await page.locator('[data-forward]').click();
 		await fullscreen(page, true);
 		await expect(canvas).toBeFocused();
 		await expect(page.locator('.viewport').getByRole('button')).toHaveCount(0);
 		await expect(time).toBeVisible();
-		await expect(time).toHaveAttribute('datetime', isoDate);
+		await expect.poll(async () => Date.parse((await time.getAttribute('datetime'))!)).toBeGreaterThan(Date.parse(isoDate) + 3_600_000);
+		await expect(page.locator('[data-rate]')).toHaveText('1d/s');
 		await page.keyboard.press('Space');
 		await expect(pause).toHaveAttribute('aria-pressed', 'false');
 		await expect(pause).toHaveAccessibleName(lang === 'en' ? 'Pause' : '暂停');
-		await expect.poll(async () => Date.parse((await time.getAttribute('datetime'))!)).toBeGreaterThan(Date.parse(isoDate) + 3_600_000);
+		await expect(page.locator('[data-rate]')).toHaveText('1×');
 		await page.keyboard.press('Space');
 		const paused = (await time.getAttribute('datetime'))!;
 		await expect(pause).toHaveAttribute('aria-pressed', 'true');
@@ -804,11 +806,11 @@ test('post-allocation label failure cleans up renderer and controls without losi
 	await page.locator('#solar-time').fill(date);
 	await page.locator('#solar-time').dispatchEvent('change');
 	await expect(page.locator('[data-phase]')).toHaveText('New Moon');
-	await page.locator('[data-step="1"]').click();
+	await page.locator('#solar-time').fill('2024-04-09T18:21:00');
+	await page.locator('#solar-time').dispatchEvent('change');
 	await expect(page.locator('#solar-time')).toHaveValue('2024-04-09T18:21');
 	await expect(page.locator('[data-moon-distance]')).toHaveText(/[0-9]/);
-	await page.locator('#solar-speed').selectOption('86400');
-	await page.locator('[data-pause]').click();
+	for (let step = 0; step < 2; step++) await page.locator('[data-forward]').click();
 	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'simulation');
 	await expect.poll(async () => Date.parse((await page.locator('[data-fullscreen-time]').getAttribute('datetime'))!)).toBeGreaterThan(Date.parse('2024-04-09T19:21:00Z'));
 	const observatory = await page.locator('solar-observatory').elementHandle();
@@ -828,7 +830,12 @@ test('remove and reappend retains Earth view, speed, paused date and disabled la
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	await open(page, 'earth');
-	await page.locator('#solar-speed').selectOption('86400');
+	for (let step = 0; step < 2; step++) await page.locator('[data-forward]').click();
+	// Re-commit the second-precision input: pauses without losing the tier and matches the remount's reparsed time exactly.
+	await page.locator('#solar-time').dispatchEvent('change');
+	const pausedDate = await page.locator('#solar-time').inputValue();
+	// Remounting reparses the second-precision date input, dropping simulated milliseconds.
+	const pausedIso = `${(await page.locator('[data-fullscreen-time]').getAttribute('datetime'))!.slice(0, 19)}.000Z`;
 	const baseline = await pixels(page);
 	await page.locator('solar-observatory').evaluate((element) => {
 		const parent = element.parentNode!;
@@ -841,9 +848,10 @@ test('remove and reappend retains Earth view, speed, paused date and disabled la
 	await texturesReady(page, ['earth', 'moon']);
 	await expect(page.locator('[data-view="earth"]')).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.locator('[data-view="system"]')).toHaveAttribute('aria-pressed', 'false');
-	await expect(page.locator('#solar-speed')).toHaveValue('86400');
-	await expect(page.locator('#solar-time')).toHaveValue('2024-04-08T18:21');
-	await expect(page.locator('[data-fullscreen-time]')).toHaveAttribute('datetime', isoDate);
+	await expect(page.locator('[data-rate]')).toHaveText('1d/s');
+	await expect(page.locator('[data-rate]')).toHaveAttribute('data-speed', '86400');
+	await expect(page.locator('#solar-time')).toHaveValue(pausedDate);
+	await expect(page.locator('[data-fullscreen-time]')).toHaveAttribute('datetime', pausedIso);
 	await expect(page.locator('[data-pause]')).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'paused');
 	for (const layer of layers) {
@@ -851,8 +859,12 @@ test('remove and reappend retains Earth view, speed, paused date and disabled la
 		await expect(page.locator(`[data-${layer}]`)).toBeEnabled();
 	}
 	await expect.poll(async () => (await pixels(page)).equals(baseline)).toBe(true);
+	await page.locator('[data-forward]').click();
+	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'simulation');
+	await expect(page.locator('[data-rate]')).toHaveText('1d/s');
 	await page.locator('[data-pause]').click();
 	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'simulation');
+	await expect(page.locator('[data-rate]')).toHaveText('1×');
 	await page.locator('[data-pause]').click();
 	await expect(page.locator('.status')).toHaveAttribute('data-mode', 'paused');
 	expect(errors).toEqual([]);

@@ -491,16 +491,16 @@ test('touch taps select the Moon while a two-finger gesture does not', async ({ 
 test.describe('cooperative touch', () => {
 	test.use({ hasTouch: true });
 
-	test('one finger scrolls the page while two fingers rotate and pinch the scene', async ({ page }) => {
+	test('vertical swipes scroll, horizontal swipes orbit, two fingers tilt and pinch', async ({ page }) => {
 		await open(page);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.locator('[data-view="system"]').click();
 		const canvas = page.locator('solar-observatory canvas');
 		const host = page.locator('.canvas-host');
-		await expect(canvas).toHaveCSS('touch-action', 'pan-x pan-y');
+		await expect(canvas).toHaveCSS('touch-action', 'pan-y');
 		await expect(page.locator('.touch-hint')).toBeVisible();
 		await expect(page.locator('.pointer-hint')).toBeHidden();
-		await expect(page.locator('#scene-hint')).toContainText('Two fingers to rotate');
+		await expect(page.locator('#scene-hint')).toContainText('Swipe sideways to orbit');
 		const scrollBefore = await page.evaluate(() => {
 			const top = document.querySelector('solar-observatory canvas')!.getBoundingClientRect().top;
 			window.scrollTo(0, window.scrollY + top - 8);
@@ -524,6 +524,12 @@ test.describe('cooperative touch', () => {
 		expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollBefore + 60);
 		await page.evaluate((y) => window.scrollTo(0, y), scrollBefore);
 		await expect(host).toHaveAttribute('data-camera-motion', 'idle');
+		expect((await pixels(page)).equals(baseline)).toBe(true);
+
+		await gesture((step) => [{ id: 6, x: center.x - 60 + 20 * step, y: center.y }], false);
+		expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+		expect((await pixels(page)).equals(baseline)).toBe(false);
+		await page.locator('[data-reset]').click();
 		expect((await pixels(page)).equals(baseline)).toBe(true);
 
 		await gesture((step) => [{ id: 2, x: center.x - 40 - 10 * step, y: center.y }, { id: 3, x: center.x + 40 - 10 * step, y: center.y }], false);

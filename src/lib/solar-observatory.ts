@@ -83,10 +83,10 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 		controls.enablePan = false;
 		controls.minDistance = 5;
 		controls.maxDistance = 180;
-		// One finger is reserved for scrolling the page; two fingers rotate and pinch to zoom.
+		// Vertical swipes scroll the page; one finger orbits horizontally, two fingers tilt and pinch.
 		controls.touches.ONE = null;
 		controls.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
-		canvas.style.touchAction = 'pan-x pan-y';
+		canvas.style.touchAction = 'pan-y';
 		canvas.addEventListener('touchmove', (event) => {
 			if (event.touches.length > 1) event.preventDefault();
 		}, { passive: false, signal: events.signal });
@@ -237,10 +237,48 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 			requestRender();
 		};
 		controls.addEventListener('change', controlsChange);
-		// A one-finger touch only scrolls the page; a two-finger gesture stops the transition through controlsChange instead.
+		// Mouse drags stop the transition on pointerdown; touch gestures stop it once they move.
 		canvas.addEventListener('pointerdown', (event) => {
 			if (event.pointerType !== 'touch') stopTransition();
 		}, { capture: true, signal: events.signal });
+		// OrbitControls ignores one finger, so horizontal swipes are orbited here while pan-y leaves vertical swipes to the page.
+		let orbitPointer: number | undefined;
+		let orbitStart = { x: 0, y: 0 };
+		let orbitLastX = 0;
+		let orbiting = false;
+		canvas.addEventListener('pointerdown', (event) => {
+			if (event.pointerType !== 'touch') return;
+			if (event.isPrimary) {
+				orbitPointer = event.pointerId;
+				orbitStart = { x: event.clientX, y: event.clientY };
+				orbitLastX = event.clientX;
+				orbiting = false;
+			} else {
+				orbitPointer = undefined;
+			}
+		}, { signal: events.signal });
+		canvas.addEventListener('pointermove', (event) => {
+			if (event.pointerId !== orbitPointer) return;
+			const totalX = event.clientX - orbitStart.x;
+			const totalY = event.clientY - orbitStart.y;
+			if (!orbiting) {
+				if (Math.abs(totalX) < 6 || Math.abs(totalX) <= Math.abs(totalY)) return;
+				orbiting = true;
+			}
+			const dx = event.clientX - orbitLastX;
+			orbitLastX = event.clientX;
+			stopTransition();
+			const spherical = cameraOffset();
+			spherical.theta -= 2 * Math.PI * dx / canvas.clientHeight;
+			spherical.makeSafe();
+			camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(spherical));
+			syncControls();
+		}, { signal: events.signal });
+		const endOrbit = (event: PointerEvent) => {
+			if (event.pointerId === orbitPointer) orbitPointer = undefined;
+		};
+		canvas.addEventListener('pointerup', endOrbit, { signal: events.signal });
+		canvas.addEventListener('pointercancel', endOrbit, { signal: events.signal });
 		reducedMotion.addEventListener('change', () => { advanceCamera(performance.now()); requestRender(); }, { signal: events.signal });
 
 		function resetView(animate = true) {

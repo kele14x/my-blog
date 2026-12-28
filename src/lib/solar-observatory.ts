@@ -83,6 +83,13 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 		controls.enablePan = false;
 		controls.minDistance = 5;
 		controls.maxDistance = 180;
+		// One finger is reserved for scrolling the page; two fingers rotate and pinch to zoom.
+		controls.touches.ONE = null;
+		controls.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
+		canvas.style.touchAction = 'pan-x pan-y';
+		canvas.addEventListener('touchmove', (event) => {
+			if (event.touches.length > 1) event.preventDefault();
+		}, { passive: false, signal: events.signal });
 
 		const textureLoader = new THREE.TextureLoader();
 		const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -168,6 +175,8 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 		let updatingControls = false;
 		let lastRadius = 0;
+		let lastTheta = 0;
+		let lastPhi = 0;
 		let transition: {
 			started: number; duration: number; targetOffset: THREE.Vector3;
 			from: THREE.Spherical; to: THREE.Spherical; framing: boolean;
@@ -178,9 +187,18 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 			updatingControls = true;
 			controls.update();
 			updatingControls = false;
-			lastRadius = camera.position.distanceTo(controls.target);
+			const offset = cameraOffset();
+			lastRadius = offset.radius;
+			lastTheta = offset.theta;
+			lastPhi = offset.phi;
 		};
 		const stopTransition = () => {
+			if (transition && transition.targetOffset.lengthSq() > 0) {
+				// Finish re-centering so an interrupted view change never leaves the camera between bodies.
+				const remaining = focusPosition().clone().sub(controls.target);
+				controls.target.add(remaining);
+				camera.position.add(remaining);
+			}
 			transition = undefined;
 			host.dataset.cameraMotion = 'idle';
 			controls.minDistance = Math.min(minDistance(), camera.position.distanceTo(controls.target));
@@ -224,9 +242,19 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 		controlsChange = () => {
 			if (!updatingControls) {
 				const offset = cameraOffset();
+				const rotated = Math.abs(offset.theta - lastTheta) > 1e-6 || Math.abs(offset.phi - lastPhi) > 1e-6;
+				lastTheta = offset.theta;
+				lastPhi = offset.phi;
 				if (lastRadius > 0 && Math.abs(offset.radius - lastRadius) > 0.00001 && !reducedMotion.matches) {
 					const to = transition?.to.clone() ?? offset.clone();
-					if (transition) to.radius *= offset.radius / lastRadius;
+					if (transition) {
+						to.radius *= offset.radius / lastRadius;
+						// Two-finger rotation reaches OrbitControls one pointer at a time, so keep following it instead of pinning the angles from the first change.
+						if (rotated) {
+							to.theta = offset.theta;
+							to.phi = offset.phi;
+						}
+					}
 					const duration = transition && transition.targetOffset.lengthSq() > 0.00001 ? 450 : 180;
 					// OrbitControls supplies wheel/pinch deltas; only the transition moves the rendered camera.
 					offset.radius = lastRadius;
@@ -240,7 +268,10 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 			requestRender();
 		};
 		controls.addEventListener('change', controlsChange);
-		canvas.addEventListener('pointerdown', stopTransition, { capture: true, signal: events.signal });
+		// A one-finger touch only scrolls the page; a two-finger gesture stops the transition through controlsChange instead.
+		canvas.addEventListener('pointerdown', (event) => {
+			if (event.pointerType !== 'touch') stopTransition();
+		}, { capture: true, signal: events.signal });
 		reducedMotion.addEventListener('change', () => { advanceCamera(performance.now()); requestRender(); }, { signal: events.signal });
 
 		function resetView(animate = true) {

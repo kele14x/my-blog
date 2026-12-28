@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { Matrix4, Object3D, PerspectiveCamera, Vector3 } from 'three';
+import { Matrix4, Object3D, PerspectiveCamera, Spherical, Vector3 } from 'three';
 import { solarState } from '../../src/lib/solar-system';
 
 const route = '/projects/orbital-observatory/';
@@ -282,6 +282,46 @@ test.describe('smooth camera motion', () => {
 		await session.detach();
 	});
 
+	test('a one-finger scroll does not interrupt an animated view change', async ({ page }) => {
+		await start(page);
+		const host = page.locator('.canvas-host');
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.locator('canvas').scrollIntoViewIfNeeded();
+		const bounds = (await page.locator('solar-observatory canvas').boundingBox())!;
+		const x = bounds.x + bounds.width / 2;
+		const y = bounds.y + bounds.height / 2;
+		const session = await page.context().newCDPSession(page);
+		await page.locator('[data-view="moon"]').click();
+		await page.clock.runFor(100);
+		await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y + 60, id: 1 }] });
+		for (let step = 1; step <= 4; step++) await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 60 - 20 * step, id: 1 }] });
+		await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+		await expect(host).toHaveAttribute('data-camera-motion', 'moving');
+		await page.clock.runFor(500);
+		await expect(host).toHaveAttribute('data-camera-motion', 'idle');
+		expect((await cameraPosition(page)).distanceTo(await resetPosition(page, 'moon'))).toBeLessThan(0.001);
+		await session.detach();
+	});
+
+	test('an interrupted view change still ends centered on the new body', async ({ page }) => {
+		await start(page);
+		const canvas = page.locator('solar-observatory canvas');
+		await canvas.scrollIntoViewIfNeeded();
+		const before = await cameraPosition(page);
+		const moon = new Vector3(...solarState(new Date(isoDate)).moon);
+		await page.locator('[data-view="moon"]').click();
+		// Clicking an empty spot mid-flight must complete the re-centering while keeping the camera offset.
+		await canvas.click({ position: { x: 12, y: 150 } });
+		await expect(page.locator('[data-view="moon"]')).toHaveAttribute('aria-pressed', 'true');
+		await canvas.press('ArrowRight');
+		await page.clock.runFor(50);
+		// The system view orbits the Sun at the origin.
+		const offset = new Spherical().setFromVector3(before.clone());
+		offset.theta += 0.1;
+		expect((await cameraPosition(page)).distanceTo(moon.add(new Vector3().setFromSpherical(offset)))).toBeLessThan(0.001);
+		await expect(page.locator('.canvas-host')).toHaveAttribute('data-camera-motion', 'idle');
+	});
+
 	test('body picking and button-free fullscreen retain animated zoom and reset', async ({ page }) => {
 		await start(page);
 		const canvas = page.locator('solar-observatory canvas');
@@ -449,6 +489,57 @@ test('touch taps select the Moon while a two-finger gesture does not', async ({ 
 	await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 	await expect(page.locator('[data-view="moon"]')).toHaveAttribute('aria-pressed', 'true');
 	await session.detach();
+});
+
+test.describe('cooperative touch', () => {
+	test.use({ hasTouch: true });
+
+	test('one finger scrolls the page while two fingers rotate and pinch the scene', async ({ page }) => {
+		await open(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.locator('[data-view="system"]').click();
+		const canvas = page.locator('solar-observatory canvas');
+		const host = page.locator('.canvas-host');
+		await expect(canvas).toHaveCSS('touch-action', 'pan-x pan-y');
+		await expect(page.locator('.touch-hint')).toBeVisible();
+		await expect(page.locator('.pointer-hint')).toBeHidden();
+		await expect(page.locator('#scene-hint')).toContainText('Two fingers to rotate');
+		const scrollBefore = await page.evaluate(() => {
+			const top = document.querySelector('solar-observatory canvas')!.getBoundingClientRect().top;
+			window.scrollTo(0, window.scrollY + top - 8);
+			return window.scrollY;
+		});
+		const bounds = (await canvas.boundingBox())!;
+		const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+		const baseline = await pixels(page);
+		const session = await page.context().newCDPSession(page);
+		const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { id: number; x: number; y: number }[]) =>
+			session.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : points });
+		const gesture = async (pointsAt: (step: number) => { id: number; x: number; y: number }[], hold: boolean) => {
+			await touch('touchStart', pointsAt(0));
+			for (let step = 1; step <= 6; step++) await touch('touchMove', pointsAt(step));
+			// End without velocity so the page does not keep flinging.
+			if (hold) { await page.waitForTimeout(100); await touch('touchMove', pointsAt(6)); }
+			await touch('touchEnd', []);
+		};
+
+		await gesture((step) => [{ id: 1, x: center.x, y: center.y + 60 - 20 * step }], true);
+		expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollBefore + 60);
+		await page.evaluate((y) => window.scrollTo(0, y), scrollBefore);
+		await expect(host).toHaveAttribute('data-camera-motion', 'idle');
+		expect((await pixels(page)).equals(baseline)).toBe(true);
+
+		await gesture((step) => [{ id: 2, x: center.x - 40 - 10 * step, y: center.y }, { id: 3, x: center.x + 40 - 10 * step, y: center.y }], false);
+		expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+		expect((await pixels(page)).equals(baseline)).toBe(false);
+		await page.locator('[data-reset]').click();
+		expect((await pixels(page)).equals(baseline)).toBe(true);
+
+		await gesture((step) => [{ id: 4, x: center.x - 50 - 10 * step, y: center.y }, { id: 5, x: center.x + 50 + 10 * step, y: center.y }], false);
+		expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+		expect((await pixels(page)).equals(baseline)).toBe(false);
+		await session.detach();
+	});
 });
 
 test('Moon view remains centered during time travel and accelerated playback', async ({ page }) => {

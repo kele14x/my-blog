@@ -4,7 +4,7 @@ import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
 
 const text = {
-	title: ['ORBITAL OBSERVATORY', '轨道天文台'],
+	title: ['Orbital Observatory', '轨道天文台'],
 	live: ['Live', '实时'], paused: ['Paused', '已暂停'], simulation: ['Time travel', '时间旅行'],
 	system: ['System view', '全景视图'], earth: ['Earth & Moon', '地月视图'], moon: ['Moon view', '月球视图'],
 	fullscreen: ['Fullscreen', '全屏'], exitFullscreen: ['Exit fullscreen', '退出全屏'],
@@ -19,6 +19,8 @@ const text = {
 	orbits: ['Orbit paths', '轨道线'], labels: ['Body labels', '天体标签'],
 	axis: ['Rotation axis', '自转轴'], equator: ['Equator', '赤道'],
 	coordinates: ['Ecliptic axes', '黄道坐标轴'],
+	terms: ['Solar terms', '节气'],
+	termsNote: ['Marks sit where Earth is when the Sun reaches each term’s longitude, and follow the simulated year. Names label the eight principal terms.', '标记位于太阳到达各节气黄经时地球所在的位置，并随模拟年份更新；文字标注八个主要节气。'],
 	coordinateTitle: ['J2000 ecliptic coordinates', 'J2000 黄道坐标系'],
 	xDirection: ['+X: vernal equinox · longitude 0°', '+X：春分点方向 · 黄经 0°'],
 	yDirection: ['+Y: longitude 90°', '+Y：黄经 90° 方向'],
@@ -111,7 +113,9 @@ const text = {
 					<div class="layer-controls">
 						<label class="check"><input type="checkbox" data-orbits checked />{text.orbits.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
 						<label class="check"><input type="checkbox" data-labels />{text.labels.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
+						<label class="check"><input type="checkbox" data-terms aria-describedby="terms-note" /><i class="guide-color terms-color" aria-hidden="true"></i>{text.terms.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</label>
 					</div>
+					<p id="terms-note" class="layer-note">{text.termsNote.map((label, i) => <span data-ui-lang={i ? 'zh' : 'en'} lang={i ? 'zh-Hans' : 'en'}>{label}</span>)}</p>
 					<div class="guide-groups">
 						<div class="guide-group">
 							<div class="guide-controls">
@@ -226,6 +230,8 @@ const text = {
 	.guide-color { width: 0.8rem; height: 0.25rem; border: 1px solid var(--line); }
 	.axis-color { background: #f0a4ce; }
 	.equator-color { background: #79d9df; }
+	.terms-color { background: #f0be80; }
+	.layer-note { margin: 0.75rem 0 0; font-size: 0.75rem; color: rgb(var(--gray)); }
 	#earth-guides-note { width: 100%; margin: 0; font-size: 0.75rem; color: rgb(var(--gray)); }
 	#ecliptic-note { width: 100%; font-size: 0.75rem; color: rgb(var(--gray)); }
 	#ecliptic-note strong { color: rgb(var(--black)); }

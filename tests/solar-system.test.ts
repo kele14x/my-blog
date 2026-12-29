@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-	AU_KM, DAY_MS, MIN_TIME, MAX_TIME, moonPhaseIndex,
-	parseTime, solarState,
+	AU_KM, DAY_MS, MIN_TIME, MAX_TIME, earthPosition, moonPhaseIndex,
+	parseTime, solarState, solarTerms,
 } from '../src/lib/solar-system.ts';
 
 test('the April 2024 solar eclipse has a nearly unilluminated new Moon', () => {
@@ -53,4 +53,32 @@ test('date input is interpreted as UTC and restricted to the supported years', (
 	for (const invalid of ['', 'invalid', '2024-13-01T12:00', '2024-02-30T12:00', '1899-12-31T23:59', '2101-01-01T00:00', '2024-04-08T18:21Z']) {
 		assert.equal(parseTime(invalid), null);
 	}
+});
+
+test('solar terms run through a UTC year at 15° steps of the Sun’s apparent longitude', () => {
+	for (const year of [1900, 2026, 2100]) {
+		const terms = solarTerms(year);
+		assert.equal(terms.length, 24);
+		assert.deepEqual(terms.map((term) => term.longitude).sort((a, b) => a - b), Array.from({ length: 24 }, (_, index) => index * 15));
+		assert.equal(terms[0].longitude, 285);
+		assert.equal(terms[23].longitude, 270);
+		assert.equal(new Date(terms[0].time).getUTCMonth(), 0);
+		assert.equal(new Date(terms[23].time).getUTCMonth(), 11);
+		for (let index = 0; index < terms.length; index++) {
+			const { time } = terms[index];
+			assert.equal(new Date(time).getUTCFullYear(), year);
+			if (index > 0) {
+				const gap = (time - terms[index - 1].time) / DAY_MS;
+				assert.ok(gap > 14 && gap < 16, `${year} gap ${gap}`);
+			}
+			// Earth sits in the ecliptic plane, so every mark lands on the drawn plane.
+			assert.ok(Math.abs(earthPosition(new Date(time))[1]) < 0.01);
+		}
+	}
+	const terms = solarTerms(2026);
+	const day = (longitude: number) => new Date(terms.find((term) => term.longitude === longitude)!.time).toISOString().slice(0, 10);
+	assert.equal(day(0), '2026-03-20');
+	assert.equal(day(90), '2026-06-21');
+	assert.equal(day(180), '2026-09-23');
+	assert.equal(day(270), '2026-12-21');
 });

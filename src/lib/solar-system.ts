@@ -1,6 +1,6 @@
 import {
 	AstroTime, Body, GeoMoon, HelioVector, Illumination, MoonPhase,
-	RotateVector, Rotation_EQJ_ECL, SiderealTime, Vector,
+	RotateVector, Rotation_EQJ_ECL, SearchSunLongitude, SiderealTime, Vector,
 } from 'astronomy-engine';
 
 export const DAY_MS = 86_400_000;
@@ -48,6 +48,24 @@ export function solarState(date: Date) {
 
 export function moonPhaseIndex(angle: number): number {
 	return Math.floor(((angle % 360 + 360) % 360 + 22.5) / 45) % 8;
+}
+
+export interface SolarTerm {
+	/** Apparent ecliptic longitude of the Sun, in degrees, that starts the term. */
+	longitude: number;
+	time: number;
+}
+
+/** The 24 solar terms of a UTC calendar year, in chronological order. */
+export function solarTerms(year: number): SolarTerm[] {
+	const start = new AstroTime(new Date(Date.UTC(year, 0, 1)));
+	return Array.from({ length: 24 }, (_, index) => index * 15)
+		.map((longitude) => {
+			const found = SearchSunLongitude(longitude, start, 370);
+			return found ? { longitude, time: found.date.getTime() } : undefined;
+		})
+		.filter((term): term is SolarTerm => term !== undefined)
+		.sort((a, b) => a.time - b.time);
 }
 
 export function parseTime(value: string): number | null {

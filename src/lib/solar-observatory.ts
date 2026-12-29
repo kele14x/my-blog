@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { starfieldTexture } from './starfield';
 import {
 	DAY_MS, MIN_TIME, MAX_TIME, earthPosition, moonOffset,
-	moonPhaseIndex, parseTime, solarState, type Point3,
+	moonPhaseIndex, parseTime, solarState, solarTerms, type Point3,
 } from './solar-system';
 
 type View = 'system' | 'earth' | 'moon';
@@ -13,16 +13,30 @@ const phases = {
 	zh: ['新月', '娥眉月', '上弦月', '盈凸月', '满月', '亏凸月', '下弦月', '残月'],
 };
 
-function labelTexture(text: string, color: string, dashed = false) {
+// The eight principal terms; the other sixteen are drawn as unnamed marks so the labels stay readable.
+const principalTerms = [
+	{ longitude: 315, names: ['Start of Spring', '立春'] },
+	{ longitude: 0, names: ['Vernal Equinox', '春分'] },
+	{ longitude: 45, names: ['Start of Summer', '立夏'] },
+	{ longitude: 90, names: ['Summer Solstice', '夏至'] },
+	{ longitude: 135, names: ['Start of Autumn', '立秋'] },
+	{ longitude: 180, names: ['Autumnal Equinox', '秋分'] },
+	{ longitude: 225, names: ['Start of Winter', '立冬'] },
+	{ longitude: 270, names: ['Winter Solstice', '冬至'] },
+];
+const TERM_COLOR = '#f0be80';
+const TERM_FONT = 11;
+
+function labelTexture(text: string, color: string, dashed = false, font = 13) {
 	const canvas = document.createElement('canvas');
 	const context = canvas.getContext('2d')!;
-	context.font = '13px monospace';
+	context.font = `${font}px monospace`;
 	const width = Math.ceil(context.measureText(text).width) + 18;
-	const height = 24;
+	const height = font + 11;
 	canvas.width = width * 4;
 	canvas.height = height * 4;
 	context.scale(4, 4);
-	context.font = '13px monospace';
+	context.font = `${font}px monospace`;
 	context.fillStyle = '#171522ee';
 	context.beginPath();
 	context.roundRect(0.5, 0.5, width - 1, height - 1, 4);
@@ -127,9 +141,9 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 		const coordinateLength = 16;
 		const coordinateLabels = new THREE.Group();
 		const bodyLabels = new THREE.Group();
-		const makeLabel = (text: string, color: string, dashed = false) => {
+		const makeLabel = (text: string, color: string, dashed = false, font = 13) => {
 			const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-				map: labelTexture(text, color, dashed),
+				map: labelTexture(text, color, dashed, font),
 				depthTest: true, depthWrite: false, sizeAttenuation: false, toneMapped: false,
 			}));
 			sprite.frustumCulled = false;
@@ -162,7 +176,36 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 			coordinateLabels.add(sprite);
 			return { direction: direction.clone().multiplyScalar((length + 1.2) * sign), sprite };
 		}));
-		const sprites = [...labels, ...axisLabels].map(({ sprite }) => sprite);
+		const termMarks = new THREE.Group();
+		const termTicks = Array.from({ length: 24 }, (_, index) => {
+			const tick = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: TERM_COLOR }));
+			termMarks.add(tick);
+			return { longitude: index * 15, tick };
+		});
+		const termLabels = principalTerms.map(({ longitude, names }) => {
+			const sprite = makeLabel(names[0], TERM_COLOR, false, TERM_FONT);
+			termMarks.add(sprite);
+			return { longitude, names, sprite };
+		});
+		scene.add(termMarks);
+		let termsYear = NaN;
+		const placeTerms = (year: number) => {
+			termsYear = year;
+			const positions = new Map(solarTerms(year).map((term) => [term.longitude, new THREE.Vector3(...earthPosition(new Date(term.time)))]));
+			for (const { longitude, tick } of termTicks) {
+				const position = positions.get(longitude);
+				tick.visible = position !== undefined;
+				if (!position) continue;
+				tick.geometry.dispose();
+				tick.geometry = new THREE.BufferGeometry().setFromPoints([position.clone().multiplyScalar(0.955), position.clone().multiplyScalar(1.045)]);
+			}
+			for (const { longitude, sprite } of termLabels) {
+				const position = positions.get(longitude);
+				sprite.visible = position !== undefined;
+				if (position) sprite.position.copy(position).setLength(position.length() + 4.2);
+			}
+		};
+		const sprites = [...labels, ...axisLabels, ...termLabels].map(({ sprite }) => sprite);
 		let view: View = 'system';
 		let orbitDay = '';
 		let labelLanguage = 'en';
@@ -331,6 +374,7 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 					moonOrbit.geometry.dispose();
 					moonOrbit.geometry = new THREE.BufferGeometry().setFromPoints(sample(27.322, moonOffset));
 				}
+				if (date.getUTCFullYear() !== termsYear) placeTerms(date.getUTCFullYear());
 				requestRender();
 			},
 			animating: () => transition !== undefined,
@@ -356,9 +400,14 @@ function makeScene(host: HTMLElement, requestRender: () => void) {
 					sprite.material.map!.dispose();
 					sprite.material.map = labelTexture(names[value === 'zh' ? 1 : 0], color);
 				}
+				for (const { sprite, names } of termLabels) {
+					sprite.material.map!.dispose();
+					sprite.material.map = labelTexture(names[value === 'zh' ? 1 : 0], TERM_COLOR, false, TERM_FONT);
+				}
 				requestRender();
 			},
 			labels(visible: boolean) { bodyLabels.visible = visible; requestRender(); },
+			terms(visible: boolean) { termMarks.visible = visible; requestRender(); },
 			view(value: View, animate = true) { view = value; resetView(animate); },
 			pick(clientX: number, clientY: number): View | undefined {
 				const bounds = canvas.getBoundingClientRect();
@@ -426,6 +475,7 @@ class SolarObservatory extends HTMLElement {
 		restoring.hidden = true;
 		if (!document.fullscreenEnabled) fullscreenButton?.remove();
 		const labelsInput = this.querySelector<HTMLInputElement>('[data-labels]')!;
+		const termsInput = this.querySelector<HTMLInputElement>('[data-terms]')!;
 		let view = this.querySelector<HTMLElement>('[data-view][aria-pressed="true"]')!.dataset.view as View;
 		const labelVisibility = { system: false, earth: false, moon: false };
 		labelVisibility[view] = labelsInput.checked;
@@ -469,11 +519,12 @@ class SolarObservatory extends HTMLElement {
 			scene.axis(this.querySelector<HTMLInputElement>('[data-axis]')!.checked);
 			scene.equator(this.querySelector<HTMLInputElement>('[data-equator]')!.checked);
 			scene.coordinates(this.querySelector<HTMLInputElement>('[data-coordinates]')!.checked);
+			scene.terms(termsInput.checked);
 			scene.view(view, false);
 			this.querySelector<HTMLElement>('[data-unavailable]')!.hidden = true;
 			this.querySelector<HTMLCanvasElement>('canvas')!.hidden = false;
 			this.querySelectorAll<HTMLButtonElement>('[data-view], [data-reset]').forEach((button) => { button.disabled = false; });
-			this.querySelectorAll<HTMLInputElement>('[data-orbits], [data-labels], [data-axis], [data-equator], [data-coordinates]').forEach((input) => { input.disabled = false; });
+			this.querySelectorAll<HTMLInputElement>('[data-orbits], [data-labels], [data-axis], [data-equator], [data-coordinates], [data-terms]').forEach((input) => { input.disabled = false; });
 			this.dataset.rendering = 'ready';
 		} catch (failure) {
 			scene?.dispose();
@@ -484,7 +535,7 @@ class SolarObservatory extends HTMLElement {
 			this.querySelector<HTMLElement>('[data-unavailable]')!.hidden = false;
 			this.querySelector<HTMLCanvasElement>('canvas')!.hidden = true;
 			this.querySelectorAll<HTMLButtonElement>('[data-view], [data-reset]').forEach((button) => { button.disabled = true; });
-			this.querySelectorAll<HTMLInputElement>('[data-orbits], [data-labels], [data-axis], [data-equator], [data-coordinates]').forEach((input) => { input.disabled = true; });
+			this.querySelectorAll<HTMLInputElement>('[data-orbits], [data-labels], [data-axis], [data-equator], [data-coordinates], [data-terms]').forEach((input) => { input.disabled = true; });
 			this.dataset.rendering = 'unavailable';
 		}
 		this.querySelector<HTMLElement>('[data-loading]')!.hidden = true;
@@ -656,6 +707,7 @@ class SolarObservatory extends HTMLElement {
 		this.querySelector<HTMLInputElement>('[data-axis]')!.addEventListener('change', (event) => scene?.axis((event.target as HTMLInputElement).checked), { signal });
 		this.querySelector<HTMLInputElement>('[data-equator]')!.addEventListener('change', (event) => scene?.equator((event.target as HTMLInputElement).checked), { signal });
 		this.querySelector<HTMLInputElement>('[data-coordinates]')!.addEventListener('change', (event) => scene?.coordinates((event.target as HTMLInputElement).checked), { signal });
+		termsInput.addEventListener('change', () => scene?.terms(termsInput.checked), { signal });
 		labelsInput.addEventListener('change', () => {
 			labelVisibility[view] = labelsInput.checked;
 			scene?.labels(labelsInput.checked);

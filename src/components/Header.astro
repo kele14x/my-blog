@@ -111,7 +111,8 @@ const groups: {
 	function positionPanel() {
 		const rect = toggle.getBoundingClientRect();
 		panel.style.top = `${rect.bottom + window.scrollY}px`;
-		panel.style.right = `${Math.max(16, root.clientWidth - rect.right)}px`;
+		// The root's box excludes the reserved scrollbar gutter, like the popover's containing block.
+		panel.style.right = `${Math.max(16, root.getBoundingClientRect().right - rect.right)}px`;
 	}
 
 	panel.addEventListener('beforetoggle', (event) => {
@@ -245,19 +246,6 @@ const groups: {
 	.internal-links a {
 		font-size: 0.875em;
 	}
-	@media (max-width: 440px) {
-		nav,
-		.internal-links {
-			flex-wrap: wrap;
-		}
-		.brand {
-			flex-basis: 100%;
-			padding-top: 0.75rem;
-		}
-		.internal-links a {
-			padding-inline: 0.25em;
-		}
-	}
 	#settings-toggle {
 		display: inline-flex;
 		align-items: center;
@@ -270,6 +258,25 @@ const groups: {
 		background: transparent;
 		color: rgb(var(--gray-dark));
 		cursor: pointer;
+	}
+	@media (max-width: 440px) {
+		nav,
+		.internal-links {
+			flex-wrap: wrap;
+		}
+		.brand {
+			flex-basis: 100%;
+			padding-top: 0.75rem;
+		}
+		.internal-links {
+			flex-basis: 100%;
+		}
+		.internal-links a {
+			padding-inline: 0.25em;
+		}
+		#settings-toggle {
+			margin-left: auto;
+		}
 	}
 	#settings-toggle:hover,
 	label:hover {

@@ -81,6 +81,30 @@ test('site language changes the static pages in place and persists through navig
 	await expect(toggle).toHaveAccessibleName('Settings');
 });
 
+test('the settings dropdown stays right-aligned in the narrow navigation', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 720 });
+	await page.goto('/');
+	const nav = page.getByRole('navigation');
+	const toggle = page.locator('#settings-toggle');
+	const settings = page.locator('#site-settings');
+	await toggle.click();
+	await expect(settings).toBeVisible();
+
+	for (const language of ['English', '中文']) {
+		await settings.getByRole('radio', { name: language, exact: true }).click();
+		const navBox = (await nav.boundingBox())!;
+		const toggleBox = (await toggle.boundingBox())!;
+		const lastLinkBox = (await nav.locator(LINKS).last().boundingBox())!;
+		const settingsBox = (await settings.boundingBox())!;
+		const right = toggleBox.x + toggleBox.width;
+
+		expect(right).toBeCloseTo(navBox.x + navBox.width, 0);
+		expect(toggleBox.y + toggleBox.height / 2).toBeCloseTo(lastLinkBox.y + lastLinkBox.height / 2, 0);
+		expect(settingsBox.x + settingsBox.width).toBeCloseTo(right, 0);
+		expect(settingsBox.y).toBeGreaterThanOrEqual(toggleBox.y + toggleBox.height);
+	}
+});
+
 test('the Projects navigation opens the Bus Generator project page', async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 720 });
 	await page.goto('/');
